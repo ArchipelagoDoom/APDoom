@@ -42,7 +42,13 @@ static void CloseAutoConsole(void)
     DWORD _tmp;
     DWORD proc_count = GetConsoleProcessList(&_tmp, 1);
     if (proc_count < 2)
+    {
         FreeConsole();
+        // FreeConsole leaves std(in/out/err) dangling, explicitly redirect them to NUL.
+        freopen("NUL", "rb", stdin);
+        freopen("NUL", "wb", stdout);
+        freopen("NUL", "wb", stderr);
+    }
 }
 
 #endif
