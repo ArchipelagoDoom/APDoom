@@ -817,7 +817,8 @@ int apdoom_init(ap_settings_t* settings)
 				else
 					ap_save_path = std::filesystem::current_path() / "save";
 
-				ap_seed_string = "AP_" + ap_room_info.seed_name + "_" + string_to_hex(ap_settings.player_name);
+				bool is_numerical_seed = (ap_room_info.seed_name.find_first_not_of("0123456789") == std::string::npos);
+				ap_seed_string = (is_numerical_seed ? "AP_" : "") + ap_room_info.seed_name + "_" + string_to_hex(ap_settings.player_name);
 				ap_save_path /= ap_world_info->shortname;
 				ap_save_path /= ap_seed_string;
 
