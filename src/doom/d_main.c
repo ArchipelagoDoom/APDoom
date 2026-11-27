@@ -218,6 +218,14 @@ boolean D_Display (void)
     else
 	wipe = false;
 
+    // [AP] immediately set up back screen (before HU_Erase)
+    // see if the border needs to be initially drawn
+    if (gamestate == GS_LEVEL && oldgamestate != GS_LEVEL)
+    {
+	viewactivestate = false;        // view was not active
+	R_FillBackScreen ();    // draw the pattern into the back screen
+    }
+
     if (gamestate == GS_LEVEL && gametic)
 	HU_Erase();
     
@@ -284,13 +292,7 @@ boolean D_Display (void)
 	I_SetPalette (0);
 #endif
 
-    // see if the border needs to be initially drawn
-    if (gamestate == GS_LEVEL && oldgamestate != GS_LEVEL)
-    {
-	viewactivestate = false;        // view was not active
-	R_FillBackScreen ();    // draw the pattern into the back screen
-    }
-
+#if 0 // [AP] Unnecessary since HU_Erase always calls R_DrawViewBorder
     // see if the border needs to be updated to the screen
     if (gamestate == GS_LEVEL && (!automapactive || crispy->automapoverlay) && scaledviewwidth != SCREENWIDTH)
     {
@@ -303,6 +305,13 @@ boolean D_Display (void)
 	}
 
     }
+#else
+    // due to this exclusion, the following variables are unreferenced
+    (void)menuactivestate;
+    (void)viewactivestate;
+    if (borderdrawcount)
+        borderdrawcount = 0;
+#endif
 
     if (testcontrols)
     {

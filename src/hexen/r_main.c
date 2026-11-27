@@ -1020,6 +1020,7 @@ void R_SetupFrame(player_t * player)
     }
     framecount++;
     validcount++;
+    BorderNeedRefresh = true; // [AP] always refresh border
     if (BorderNeedRefresh)
     {
         if (setblocks < 10)

@@ -52,6 +52,8 @@
 #include "v_video.h" // [crispy] V_DrawPatch() et al.
 #include "v_trans.h" // [crispy] colored kills/items/secret/etc. messages
 
+#include "r_draw.h" // [AP] R_DrawViewBorder
+
 #include "i_swap.h"
 
 #include "apdoom.h"
@@ -1066,8 +1068,10 @@ void HU_Drawer(void)
 
 void HU_Erase(void)
 {
-    //for (int i = 0; i < 4; ++i)
-    //    HUlib_eraseSText(&w_ap_messages[i]); // [AP] Nah, we don't erase. When we go other screens, we still see them. They are global
+#if 1
+    if (!automapactive)
+        R_DrawViewBorder(); // [AP] indiscriminate erase everything
+#else
     HUlib_eraseSText(&w_message);
     HUlib_eraseSText(&w_secret);
     HUlib_eraseIText(&w_chat);
@@ -1081,6 +1085,7 @@ void HU_Erase(void)
     HUlib_eraseTextLine(&w_coordy);
     HUlib_eraseTextLine(&w_coorda);
     HUlib_eraseTextLine(&w_fps);
+#endif
 
 }
 
