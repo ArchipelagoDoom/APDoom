@@ -444,6 +444,7 @@ void ap_remote_set(const char *key, int per_slot, int value);
 extern ap_gameinfo_t ap_game_info;
 
 int ap_compare_version(const char *version);
+int ap_complevel_supported(int complevel);
 
 ap_levelselect_t *ap_get_level_select_info(unsigned int ep);
 
@@ -499,6 +500,10 @@ typedef struct {
     // Minimum required version of APDoom.
     // Expected to be formatted as "#.#.#" else it will be ignored.
     const char *min_version;
+
+    // Compatibility level that the game expects.
+    // 0 - 4: Vanilla (various flavors). 9: Boom. 11: MBF.
+    int complevel;
 
 #ifdef BACKWARDS_COMPATIBILITY_1_2_0
     // Zero if world is designed for Archipelago Doom 2.0.

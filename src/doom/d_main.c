@@ -1194,6 +1194,8 @@ static void InitGameVersion(void)
     int i;
     boolean status;
 
+    const ap_worldinfo_t *wi = ap_loaded_world_info();
+
     //!
     // @arg <version>
     // @category compat
@@ -1205,6 +1207,29 @@ static void InitGameVersion(void)
 
     p = M_CheckParmWithArgs("-gameversion", 1);
 
+    // [AP] World complevel, if set, overrides
+    if (wi->complevel != -1)
+    {
+        switch (wi->complevel)
+        {
+            case 0:
+                gameversion = exe_doom_1_2;
+                break;
+            case 1:
+                gameversion = exe_doom_1_666;
+                break;
+            case 2:
+                gameversion = (gamemission == pack_hacx) ? exe_hacx : exe_doom_1_9;
+                break;
+            case 3:
+                gameversion = (gamemission == pack_chex) ? exe_chex : exe_ultimate;
+                break;
+            case 4:
+                gameversion = exe_final;
+                break;
+        }
+    }
+    else
     if (p)
     {
         for (i=0; gameversions[i].description != NULL; ++i)

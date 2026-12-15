@@ -30,6 +30,7 @@ struct WorldInfo {
 	std::vector<std::string> required_wads; // PWADs reqiured for play
 	std::vector<std::string> optional_wads; // PWADs auto-loaded if available, but optional
 	std::vector<std::string> authors; // Authorship information from world manifest
+	int complevel; // Game compatibility level
 
 	std::vector<const char *> c_included_wads; // Pointed to by C structure below, NULL terminated
 	std::vector<const char *> c_required_wads; // As above
@@ -81,6 +82,7 @@ static ap_worldinfo_t *make_c_world(WorldInfo &w)
 	w.c_world_info.optional_wads = w.c_optional_wads.data();
 	w.c_world_info.included_wads = w.c_included_wads.data();
 	w.c_world_info.authors = w.c_authors.data();
+	w.c_world_info.complevel = w.complevel;
 
 #ifdef BACKWARDS_COMPATIBILITY_1_2_0
 	w.c_world_info.is_backcompat_world = w.is_backcompat_world;
@@ -150,6 +152,7 @@ static WorldInfo *parse_world(APZipReader *world)
 	w.is_backcompat_world = apdoom_json.get("backwards_compatibility", false).asBool();
 #endif
 
+	w.complevel = apdoom_json.get("complevel", -1).asInt();
 	w.min_version = apdoom_json.get("min_version", "").asString();
 	w.fullname = apdoom_json.get("full_name", w.apname).asString();
 

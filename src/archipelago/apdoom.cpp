@@ -289,6 +289,28 @@ int ap_compare_version(const char *version)
 	return their_version - our_version;
 }
 
+// Returns true if the complevel given is supported, false otherwise.
+int ap_complevel_supported(int complevel)
+{
+	switch (complevel)
+	{
+		// Supported by default
+		case -1: return true; // Engine defaults
+		case  0: return true; // v1.2
+		case  1: return true; // v1.666
+		case  2: return true; // v1.9
+		case  3: return true; // Ultimate Doom
+		case  4: return true; // Final Doom
+
+		// Extensions that may be supported in the future
+		case  9: return false; // Boom-compatible
+		case 11: return false; // MBF-compatible
+		case 21: return false; // MBF21 (okay, this one is REALLY unlikely)
+
+		default: return false; // Unknown complevel
+	}
+}
+
 static Json::Value open_defs(const char *defs_file)
 {
 	APZipReader *world = APZipReader_FetchFromCache(":world:");
@@ -327,6 +349,25 @@ int ap_preload_defs_for_game(const char *game_name)
 			ap_world_info->min_version, PACKAGE_VERSION);
 		return 0;
 	}
+
+	// Compatibility level support check.
+	// Anything below 4 is either "engine defaults" or one of the vanilla games.
+	if (!ap_complevel_supported(ap_world_info->complevel))
+	{
+		std::string complevel_name = "Unknown";
+		switch (ap_world_info->complevel)
+		{
+			case 9:  complevel_name = "Boom-compatible"; break;
+			case 11: complevel_name = "MBF-compatible";  break;
+			case 21: complevel_name = "MBF21";           break;
+			default: complevel_name = "Unknown";         break;
+		}
+		printf("APDOOM: This world requires compatibility level %d (%s),\n"
+		       "which is not supported by this version of Archipelago Doom.\n",
+		       ap_world_info->complevel, complevel_name.c_str());
+		return 0;
+	}
+
 
 	Json::Value defs_json = open_defs(ap_world_info->definitions);
 	if (defs_json.isNull())

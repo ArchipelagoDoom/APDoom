@@ -193,6 +193,39 @@ static bool TestVersion(const char *version, char **error_str)
     return true;
 }
 
+static bool TestCompLevel(int complevel, char **error_str)
+{
+    if (!ap_complevel_supported(complevel))
+    {
+        const char *complevel_name = NULL;
+        switch (complevel)
+        {
+            case 9:  complevel_name = "Boom-compatible"; break;
+            case 11: complevel_name = "MBF-compatible";  break;
+            case 21: complevel_name = "MBF21";           break;
+            default: break;
+        }
+
+        if (complevel_name != NULL)
+        {
+            *error_str = LN_allocsprintf(
+                "This game requires compatibility level\xA2 %d\xA0 (\xA2%s\xA0), "
+                "but this version of Archipelago Doom does not support that compatibility level.",
+                complevel, complevel_name);
+        }
+        else
+        {
+            *error_str = LN_allocsprintf(
+                "This game requires compatibility level\xA2 %d\xA0, "
+                "which Archipelago Doom does not recognize, "
+                "and thus does not support.",
+                complevel);
+        }
+        return false;
+    }
+    return true;
+}
+
 static bool TestIWAD(const char *iwad, char **error_str)
 {
     char *iwad_path = D_FindWADByName(iwad);
@@ -285,6 +318,7 @@ void TestWorldFunctionality(void)
     for (size_t i = 0; all_worlds[i]; ++i)
     {
         if (!TestVersion(all_worlds[i]->min_version, &extra_world_info[i].error_reason)
+            || !TestCompLevel(all_worlds[i]->complevel, &extra_world_info[i].error_reason)
             || !TestIWAD(all_worlds[i]->iwad, &extra_world_info[i].error_reason)
             || !TestPWAD(all_worlds[i]->required_wads, &extra_world_info[i].error_reason)
         )
