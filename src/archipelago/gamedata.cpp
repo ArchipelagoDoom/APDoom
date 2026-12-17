@@ -863,12 +863,25 @@ int json_parse_level_info(const Json::Value& json, level_info_storage_t &output)
 
 			new_level.game_episode = map_info["game_map"][0].asInt();
 			new_level.game_map = map_info["game_map"][1].asInt();
-			new_level.keys[0] = map_info["key"][0].asBool();
-			new_level.keys[1] = map_info["key"][1].asBool();
-			new_level.keys[2] = map_info["key"][2].asBool();
-			new_level.use_skull[0] = map_info["use_skull"][0].asBool();
-			new_level.use_skull[1] = map_info["use_skull"][1].asBool();
-			new_level.use_skull[2] = map_info["use_skull"][2].asBool();
+
+			if (map_info.isMember("use_skull")) // Backwards compatibility
+			{
+				new_level.keys[0] = (map_info["key"][0].asBool() && !map_info["use_skull"][0].asBool());
+				new_level.keys[1] = (map_info["key"][1].asBool() && !map_info["use_skull"][1].asBool());
+				new_level.keys[2] = (map_info["key"][2].asBool() && !map_info["use_skull"][2].asBool());
+				new_level.keys[3] = (map_info["key"][0].asBool() && map_info["use_skull"][0].asBool());
+				new_level.keys[4] = (map_info["key"][1].asBool() && map_info["use_skull"][1].asBool());
+				new_level.keys[5] = (map_info["key"][2].asBool() && map_info["use_skull"][2].asBool());
+			}
+			else
+			{
+				new_level.keys[0] = map_info["key"][0].asBool();
+				new_level.keys[1] = map_info["key"][1].asBool();
+				new_level.keys[2] = map_info["key"][2].asBool();
+				new_level.keys[3] = map_info["key"][3].asBool();
+				new_level.keys[4] = map_info["key"][4].asBool();
+				new_level.keys[5] = map_info["key"][5].asBool();
+			}
 
 			new_level.music = -1;
 			if (map_info["music"].isString())

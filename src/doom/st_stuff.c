@@ -1298,16 +1298,15 @@ ST_Responder (event_t* ev)
     // [AP] IDKEY cheat for single key toggling
 	if (!netgame && cht_CheckCheatSP(&cheat_key[1], ev->data2) && !menuactive)
 	{
-		ap_level_info_t* level_info = ap_get_level_info(ap_make_level_index(gameepisode, gamemap));
 		char buf[2];
 		int cardnum = -1;
 
 		cht_GetParam(&cheat_key[1], buf);
 		switch (buf[0])
 		{
-		case 'b': cardnum = (!level_info->use_skull[0] ? it_bluecard : it_blueskull); break;
-		case 'y': cardnum = (!level_info->use_skull[1] ? it_yellowcard : it_yellowskull); break;
-		case 'r': cardnum = (!level_info->use_skull[2] ? it_redcard : it_redskull); break;
+		case 'b': cardnum = (!st_keyorskull[0] ? it_bluecard : it_blueskull); break;
+		case 'y': cardnum = (!st_keyorskull[1] ? it_yellowcard : it_yellowskull); break;
+		case 'r': cardnum = (!st_keyorskull[2] ? it_redcard : it_redskull); break;
 		case '1': cardnum = it_bluecard; break;
 		case '2': cardnum = it_yellowcard; break;
 		case '3': cardnum = it_redcard; break;

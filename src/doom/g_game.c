@@ -1527,15 +1527,13 @@ void set_ap_player_states()
     if (gamestate == GS_LEVEL) // Cards and other level specific things
     {
         ap_level_state_t* level_state = ap_get_level_state(ap_make_level_index(gameepisode, gamemap));
-        ap_level_info_t* level_info = ap_get_level_info(ap_make_level_index(gameepisode, gamemap));
 
-        p->cards[0] = level_state->keys[0] && !level_info->use_skull[0];
-        p->cards[1] = level_state->keys[1] && !level_info->use_skull[1];
-        p->cards[2] = level_state->keys[2] && !level_info->use_skull[2];
-        // Skulls (redundant)
-        p->cards[3] = level_state->keys[0] && level_info->use_skull[0];
-        p->cards[4] = level_state->keys[1] && level_info->use_skull[1];
-        p->cards[5] = level_state->keys[2] && level_info->use_skull[2];
+        p->cards[0] = level_state->keys[0]; // Blue keycard
+        p->cards[1] = level_state->keys[1]; // Yellow keycard
+        p->cards[2] = level_state->keys[2]; // Red keycard
+        p->cards[3] = level_state->keys[3]; // Blue skull key
+        p->cards[4] = level_state->keys[4]; // Yellow skull key
+        p->cards[5] = level_state->keys[5]; // Red skull key
 
         p->powers[pw_allmap] = level_state->has_map;
     }

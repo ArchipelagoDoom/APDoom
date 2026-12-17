@@ -108,7 +108,6 @@ int APC_OnGiveItem(int doom_type, int ep, int map)
 {
     player_t* player = &players[consoleplayer];
     int sound = sfx_itemup;
-    ap_level_info_t* level_info = ap_get_level_info(ap_make_level_index(gameepisode, gamemap));
 
     if (!APC_CanGiveItem(doom_type))
     {
@@ -128,42 +127,51 @@ int APC_OnGiveItem(int doom_type, int ep, int map)
     {
         // Level specifics
         case 5: // Blue keycard
-        case 40: // Blue skull key
-            if (is_in_level(ep, map))
+            if (is_in_level(ep, map) && !player->cards[it_bluecard])
             {
-                if (!player->cards[it_bluecard] && !player->cards[it_blueskull])
-                {
-                    player->cards[it_bluecard] = !level_info->use_skull[0];
-                    player->cards[it_blueskull] = level_info->use_skull[0];
-                    player->message = DEH_String((level_info->use_skull[0]) ? GOTBLUESKUL : GOTBLUECARD);
-                    sound = sfx_keyup;
-                }
+                player->cards[it_bluecard] = true;
+                player->message = DEH_String(GOTBLUECARD);
+                sound = sfx_keyup;
+            }
+            break;
+        case 40: // Blue skull key
+            if (is_in_level(ep, map) && !player->cards[it_blueskull])
+            {
+                player->cards[it_blueskull] = true;
+                player->message = DEH_String(GOTBLUESKUL);
+                sound = sfx_keyup;
             }
             break;
         case 6: // Yellow keycard
-        case 39: // Yellow skull key
-            if (is_in_level(ep, map))
+            if (is_in_level(ep, map) && !player->cards[it_yellowcard])
             {
-                if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull])
-                {
-                    player->cards[it_yellowcard] = !level_info->use_skull[1];
-                    player->cards[it_yellowskull] = level_info->use_skull[1];
-                    player->message = DEH_String((level_info->use_skull[1]) ? GOTYELWSKUL : GOTYELWCARD);
-                    sound = sfx_keyup;
-                }
+                player->cards[it_yellowcard] = true;
+                player->message = DEH_String(GOTYELWCARD);
+                sound = sfx_keyup;
+            }
+            break;
+        case 39: // Yellow skull key
+            if (is_in_level(ep, map) && !player->cards[it_yellowskull])
+            {
+                player->cards[it_yellowskull] = true;
+                player->message = DEH_String(GOTYELWSKUL);
+                sound = sfx_keyup;
             }
             break;
         case 13: // Red keycard
-        case 38: // Red skull key
-            if (is_in_level(ep, map))
+            if (is_in_level(ep, map) && !player->cards[it_redcard])
             {
-                if (!player->cards[it_redcard] && !player->cards[it_redskull])
-                {
-                    player->cards[it_redcard] = !level_info->use_skull[2];
-                    player->cards[it_redskull] = level_info->use_skull[2];
-                    player->message = DEH_String((level_info->use_skull[2]) ? GOTREDSKULL : GOTREDCARD);
-                    sound = sfx_keyup;
-                }
+                player->cards[it_redcard] = true;
+                player->message = DEH_String(GOTREDCARD);
+                sound = sfx_keyup;
+            }
+            break;
+        case 38: // Red skull key
+            if (is_in_level(ep, map) && !player->cards[it_redskull])
+            {
+                player->cards[it_redskull] = true;
+                player->message = DEH_String(GOTREDSKULL);
+                sound = sfx_keyup;
             }
             break;
         case 2026: // Map

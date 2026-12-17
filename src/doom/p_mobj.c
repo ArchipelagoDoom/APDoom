@@ -1117,6 +1117,7 @@ void P_SpawnMapThing (mapthing_t* mthing, int index)
     if (crispy->coloredblood == COLOREDBLOOD_ALL && i == MT_SKULL)
         mobj->flags |= MF_NOBLOOD;
 
+#if 0 // [AP] tracked via AP data instead of which objects get spawned
     // [crispy] blinking key or skull in the status bar
     if (mobj->sprite == SPR_BSKU)
 	st_keyorskull[it_bluecard] = 3;
@@ -1126,6 +1127,7 @@ void P_SpawnMapThing (mapthing_t* mthing, int index)
     else
     if (mobj->sprite == SPR_YSKU)
 	st_keyorskull[it_yellowcard] = 3;
+#endif
 }
 
 

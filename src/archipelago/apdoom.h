@@ -57,8 +57,7 @@ typedef struct
 typedef struct
 {
     const char* name;
-    int keys[3];
-    int use_skull[3];
+    int keys[6]; // phased out use_skull, now stores each key independently
     int check_count;
     int true_check_count; // check count minus suppressed locations
     int thing_count;
@@ -73,7 +72,7 @@ typedef struct
 typedef struct
 {
     int completed;
-    int keys[3];
+    int keys[6]; // all keys stored independently
     int has_map;
     int unlocked;
     int special; // Berzerk or Wings

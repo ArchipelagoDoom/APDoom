@@ -61,10 +61,12 @@ int ep_anim = 0;
 int initial_delay = 0;
 int urh_anim = 0;
 
-const char* KEY_LUMP_NAMES[2][6] = {
+const char* KEY_LUMP_NAMES[2][NUMCARDS] = {
     {"STKEYS0", "STKEYS1", "STKEYS2", "STKEYS3", "STKEYS4", "STKEYS5"}, // Original set
     {"LSKEY0",  "LSKEY1",  "LSKEY2",  "LSKEY3",  "LSKEY4",  "LSKEY5"}   // Custom set
 };
+
+const int KEY_ORDER[NUMCARDS] = {0, 3, 1, 4, 2, 5}; // BK BS YK YS RK RS
 
 
 static void restart_wi_anims(void)
@@ -336,12 +338,11 @@ void DrawEpisodicLevelSelectStats()
                     break;
             }
 
-#define key_graphic KEY_LUMP_NAMES \
-    [mapinfo->keys.use_custom_gfx ? 1 : 0] \
-    [k + (ap_level_info->use_skull[k] ? 3 : 0)]
+#define key_graphic KEY_LUMP_NAMES[mapinfo->keys.use_custom_gfx ? 1 : 0][k]
 
-            for (int k = 0; k < 3; ++k)
+            for (int fake_k = 0; fake_k < NUMCARDS; ++fake_k)
             {
+                const int k = KEY_ORDER[fake_k];
                 if (!ap_level_info->keys[k])
                     continue;
 

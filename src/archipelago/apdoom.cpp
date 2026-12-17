@@ -1254,13 +1254,17 @@ void load_state()
 		for (int j = 0; j < map_count; ++j)
 		{
 			auto level_state = ap_get_level_state(ap_level_index_t{i, j});
-			json_get_bool_or(json["episodes"][i][j]["completed"], level_state->completed);
-			json_get_bool_or(json["episodes"][i][j]["keys0"], level_state->keys[0]);
-			json_get_bool_or(json["episodes"][i][j]["keys1"], level_state->keys[1]);
-			json_get_bool_or(json["episodes"][i][j]["keys2"], level_state->keys[2]);
-			json_get_bool_or(json["episodes"][i][j]["has_map"], level_state->has_map);
-			json_get_bool_or(json["episodes"][i][j]["unlocked"], level_state->unlocked);
-			json_get_bool_or(json["episodes"][i][j]["special"], level_state->special);
+			Json::Value &json_level = json["episodes"][i][j];
+
+			// Backwards compatibility ignored: Rely on server state to update old keys values
+			Json::Value json_keys = json_level.get("keys", Json::arrayValue);
+			for (int key = 0; key < 6; ++key)
+				json_get_bool_or(json_keys[key], level_state->keys[key]);
+
+			json_get_bool_or(json_level["completed"], level_state->completed);
+			json_get_bool_or(json_level["has_map"], level_state->has_map);
+			json_get_bool_or(json_level["unlocked"], level_state->unlocked);
+			json_get_bool_or(json_level["special"], level_state->special);
 			// We don't save checks or check_count -- server state is treated as authoritative
 		}
 	}
@@ -1305,10 +1309,12 @@ static Json::Value serialize_level(int ep, int map)
 
 	Json::Value json_level;
 
+	Json::Value json_keys(Json::arrayValue);
+	for (int key = 0; key < 6; ++key)
+		json_keys.append(level_state->keys[key]);
+	json_level["keys"] = json_keys;
+
 	json_level["completed"] = level_state->completed;
-	json_level["keys0"] = level_state->keys[0];
-	json_level["keys1"] = level_state->keys[1];
-	json_level["keys2"] = level_state->keys[2];
 	json_level["has_map"] = level_state->has_map;
 	json_level["unlocked"] = level_state->unlocked;
 	json_level["special"] = level_state->special;
@@ -1462,7 +1468,7 @@ void f_itemclr()
 }
 
 
-static const std::map<int, int> doom_keys_map = {{5, 0}, {40, 0}, {6, 1}, {39, 1}, {13, 2}, {38, 2}};
+static const std::map<int, int> doom_keys_map = {{5, 0}, {40, 3}, {6, 1}, {39, 4}, {13, 2}, {38, 5}};
 static const std::map<int, int> heretic_keys_map = {{80, 0}, {73, 1}, {79, 2}};
 
 

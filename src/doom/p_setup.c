@@ -1595,12 +1595,12 @@ P_SetupLevel
 
     //printf ("free memory: 0x%x\n", Z_FreeMemory());
 
-    // [AP] set up keys for crispy hud
+    // [AP] set up keys for crispy hud keyblink
     {
-        ap_level_info_t* level_info = ap_get_level_info(ap_make_level_index(gameepisode, gamemap));
-        st_keyorskull[it_bluecard] = (level_info->use_skull[it_bluecard] ? 3 : 0);
-        st_keyorskull[it_yellowcard] = (level_info->use_skull[it_yellowcard] ? 3 : 0);
-        st_keyorskull[it_redcard] = (level_info->use_skull[it_redcard] ? 3 : 0);
+        ap_level_info_t* info = ap_get_level_info(ap_make_level_index(gameepisode, gamemap));
+        st_keyorskull[0] = (info->keys[it_blueskull]   ? (info->keys[it_bluecard]   ? 6 : 3) : 0);
+        st_keyorskull[1] = (info->keys[it_yellowskull] ? (info->keys[it_yellowcard] ? 6 : 3) : 0);
+        st_keyorskull[2] = (info->keys[it_redskull]    ? (info->keys[it_redcard]    ? 6 : 3) : 0);
     }
 
     // [ap] inform AP of last loaded level
