@@ -61,6 +61,8 @@
 //
 // Locally used constants, shortcuts.
 //
+#define HU_FONTHEIGHT  (SHORT(hu_font[0]->height) + 1)
+
 #define HU_TITLE	(mapnames[(gameepisode-1)*9+gamemap-1])
 #define HU_TITLE2	(mapnames_commercial[gamemap-1])
 #define HU_TITLEP	(mapnames_commercial[gamemap-1 + 32])
@@ -70,11 +72,11 @@
 #define HU_TITLE_CHEX   (mapnames_chex[(gameepisode-1)*9+gamemap-1])
 #define HU_TITLEHEIGHT	1
 #define HU_TITLEX	(0 - WIDESCREENDELTA)
-#define HU_TITLEY	(167 - SHORT(hu_font[0]->height))
+#define HU_TITLEY	(168 - HU_FONTHEIGHT)
 
 #define HU_INPUTTOGGLE	't'
 #define HU_INPUTX	HU_MSGX
-#define HU_INPUTY	(4 * 8)//(HU_MSGY + HU_MSGHEIGHT*(SHORT(hu_font[0]->height) +1))
+#define HU_INPUTY	(4 * HU_FONTHEIGHT) // (HU_MSGY + HU_MSGHEIGHT*(SHORT(hu_font[0]->height) +1))
 #define HU_INPUTWIDTH	64
 #define HU_INPUTHEIGHT	1
 
@@ -450,7 +452,6 @@ static const char *cr_stat, *cr_stat2;
 static const char *tx_kill[2] = {"K\t", "K "};
 static const char *tx_item[2] = {"I\t", "I "};
 static const char *tx_scrt[2] = {"S\t", "S "};
-const int w_message_y = 20 * 8;
 
 void HU_Init(void)
 {
@@ -678,7 +679,7 @@ void HU_Start(void)
     // create the message widget
     // [AP] Messages moved to bottom, AP messages are at top
     HUlib_initSText(&w_message,
-		    HU_MSGX, w_message_y, HU_MSGHEIGHT,
+		    HU_MSGX, HU_TITLEY, HU_MSGHEIGHT,
 		    hu_font,
 		    HU_FONTSTART, &message_on);
 
@@ -704,44 +705,44 @@ void HU_Start(void)
 
     // [AP] stats moved to be above messages
     HUlib_initTextLine(&w_kills,
-		       HU_TITLEX, w_message_y - (3 * 8),
+		       HU_TITLEX, HU_TITLEY - (3 * HU_FONTHEIGHT),
 		       hu_font,
 		       HU_FONTSTART);
 
     HUlib_initTextLine(&w_items,
-		       HU_TITLEX, w_message_y - (2 * 8),
+		       HU_TITLEX, HU_TITLEY - (2 * HU_FONTHEIGHT),
 		       hu_font,
 		       HU_FONTSTART);
 
     HUlib_initTextLine(&w_scrts,
-		       HU_TITLEX, w_message_y - (1 * 8),
+		       HU_TITLEX, HU_TITLEY - (1 * HU_FONTHEIGHT),
 		       hu_font,
 		       HU_FONTSTART);
 
     // [AP] instead of hijacking w_kills, give inline stats its own widget
     HUlib_initTextLine(&w_allstats,
-		       HU_TITLEX, w_message_y - (1 * 8),
+		       HU_TITLEX, HU_TITLEY - (1 * HU_FONTHEIGHT),
 		       hu_font,
 		       HU_FONTSTART);
 
     // [AP] moved to the right side, pushing coordinates down a line
     HUlib_initTextLine(&w_ltime,
-		       HU_COORDX, HU_MSGY + 1 * 8,
+		       HU_COORDX, HU_MSGY + 1 * HU_FONTHEIGHT,
 		       hu_font,
 		       HU_FONTSTART);
 
     HUlib_initTextLine(&w_coordx,
-		       HU_COORDX, HU_MSGY + 2 * 8,
+		       HU_COORDX, HU_MSGY + 2 * HU_FONTHEIGHT,
 		       hu_font,
 		       HU_FONTSTART);
 
     HUlib_initTextLine(&w_coordy,
-		       HU_COORDX, HU_MSGY + 3 * 8,
+		       HU_COORDX, HU_MSGY + 3 * HU_FONTHEIGHT,
 		       hu_font,
 		       HU_FONTSTART);
 
     HUlib_initTextLine(&w_coorda,
-		       HU_COORDX, HU_MSGY + 4 * 8,
+		       HU_COORDX, HU_MSGY + 4 * HU_FONTHEIGHT,
 		       hu_font,
 		       HU_FONTSTART);
 
@@ -1166,10 +1167,12 @@ void HU_ClearAPMessages()
 
 void HU_InitAPMessages()
 {
+    const int h = HU_FONTHEIGHT;
+
     // [AP] AP messages
     for (int i = 0; i < 4; ++i)
         HUlib_initSText(&w_ap_messages[i],
-                        HU_MSGX, 3 * 8 - i * 8, HU_MSGHEIGHT,
+                        HU_MSGX, 3 * h - i * h, HU_MSGHEIGHT,
                         hu_font,
                         HU_FONTSTART, &ap_message_ons[i]);
 
@@ -1320,8 +1323,9 @@ int HU_GetActiveAPMessageCount()
 
 void HU_UpdateAPMessagePosition(int i)
 {
+    const int h = HU_FONTHEIGHT;
     w_ap_messages[i].l[0].x = HU_MSGX; // if window aspect ratio changed
-    w_ap_messages[i].l[0].y = 3 * 8 - i * 8 - 4 * 8 + HU_GetActiveAPMessageCount() * 8 + ap_message_anim;
+    w_ap_messages[i].l[0].y = 3 * h - i * h - 4 * h + HU_GetActiveAPMessageCount() * h + ap_message_anim;
 
     w_chat.l.x = HU_INPUTX; // if window aspect ratio changed
 }
@@ -1332,7 +1336,7 @@ int HU_StatsHeight(void)
         return w_allstats.y;
     if (crispy->automapstats == WIDGETS_ALWAYS || (automapactive && crispy->automapstats == WIDGETS_AUTOMAP))
         return w_kills.y;
-    return w_message_y;
+    return w_message.l[0].y;
 }
 
 void HU_TickAPMessages()
@@ -1393,7 +1397,7 @@ void HU_TickAPMessages()
                     ap_message_counters[i] = 0;
                     // ap_message_buffer_count
                     ap_message_ons[i] = false;
-                    ap_message_anim = 8;
+                    ap_message_anim = HU_FONTHEIGHT;
                     break;
                 }
             }
