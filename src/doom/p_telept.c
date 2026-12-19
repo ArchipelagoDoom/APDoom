@@ -104,7 +104,8 @@ EV_Teleport
                 if (gameversion != exe_final)
 		    thing->z = thing->floorz;
 
-		if (thing->player)
+		// [AP] voodoo dolls don't affect player view
+		if (thing->player && thing->type != MT_FAKEPLAYER)
 		{
 		    thing->player->viewz = thing->z+thing->player->viewheight;
 		    // [crispy] center view after teleporting

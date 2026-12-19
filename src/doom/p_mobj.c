@@ -311,7 +311,8 @@ void P_ZMovement (mobj_t* mo)
     fixed_t	delta;
     
     // check for smooth step up
-    if (mo->player && mo->z < mo->floorz)
+    // [AP] voodoo dolls don't affect player view	
+    if (mo->player && mo->type != MT_FAKEPLAYER && mo->z < mo->floorz)
     {
 	mo->player->viewheight -= mo->floorz-mo->z;
 
@@ -383,7 +384,8 @@ void P_ZMovement (mobj_t* mo)
 	    // [crispy] delay next jump
 	    if (mo->player)
 		mo->player->jumpTics = 7;
-	    if (mo->player
+	    // [AP] voodoo dolls don't affect player view	
+	    if (mo->player && mo->type != MT_FAKEPLAYER
 		&& mo->momz < -GRAVITY*8)	
 	    {
 		// Squat down.
