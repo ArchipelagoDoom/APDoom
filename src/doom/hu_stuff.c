@@ -536,6 +536,14 @@ void HU_Init(void)
 	CrispyReplaceColor(PD_YELLOWO,  CR_GOLD, " yellow ");
 	CrispyReplaceColor(PD_YELLOWK,  CR_GOLD, " yellow ");
 
+	// [AP] colorize boom versions of above messages
+	CrispyReplaceColor(PD_BLUEC,    CR_BLUE, " blue ");
+	CrispyReplaceColor(PD_BLUES,    CR_BLUE, " blue ");
+	CrispyReplaceColor(PD_REDC,     CR_RED,  " red ");
+	CrispyReplaceColor(PD_REDS,     CR_RED,  " red ");
+	CrispyReplaceColor(PD_YELLOWC,  CR_GOLD, " yellow ");
+	CrispyReplaceColor(PD_YELLOWS,  CR_GOLD, " yellow ");
+
 	// [crispy] colorize multi-player messages
 	CrispyReplaceColor(HUSTR_PLRGREEN,  CR_GREEN, "Green: ");
 	CrispyReplaceColor(HUSTR_PLRINDIGO, CR_GRAY,  "Indigo: ");

@@ -70,6 +70,8 @@ typedef enum
     exe_final,       // Final Doom
     exe_final2,      // Final Doom (alternate exe)
     exe_chex,        // Chex Quest executable (based on Final Doom)
+    exe_boom,        // [AP] Boom 2.02, Boom-compatible (complevel 9)
+    exe_mbf,         // [AP] MBF, MBF-compatible (complevel 11)
 
     exe_heretic_1_3, // Heretic 1.3
 

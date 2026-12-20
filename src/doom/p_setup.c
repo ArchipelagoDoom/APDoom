@@ -46,6 +46,7 @@
 
 #include "p_mapformat.h" // [crispy] support extended node formats
 
+#include "p_extspec.h" // [AP] generalized special flags
 #include "r_sky.h" // [AP] map tweak for skytexture
 
 #include "apdoom.h"
@@ -875,6 +876,7 @@ void P_LoadLineDefs (int lump)
     vertex_t*		v1;
     vertex_t*		v2;
     int warn, warn2; // [crispy] warn about invalid linedefs
+    int valid; // [AP] makes warning about invalid specials easier
 	
     numlines = W_LumpLength (lump) / sizeof(maplinedef_t);
     lines = Z_Malloc (numlines*sizeof(line_t),PU_LEVEL,0);	
@@ -897,8 +899,20 @@ void P_LoadLineDefs (int lump)
     {
 	ld->flags = (unsigned short)SHORT(mld->flags); // [crispy] extended nodes
 	ld->special = SHORT(mld->special);
-	// [crispy] warn about unknown linedef types
-	if ((unsigned short) ld->special > 141 && ld->special != 271 && ld->special != 272)
+
+    // [crispy] warn about unknown linedef types
+    valid = false;
+    if ((unsigned short)ld->special <= 141 || ld->special == 271 || ld->special == 272)
+        valid |= true;
+    if (ld->special >= GSP_LD_START && ld->special < GSP_DR_START)
+        valid |= true; // [AP] Generalized locked door types always allowed
+    if (gameversion >= exe_boom)
+    {
+        if (ld->special >= GSP_START && ld->special < GSP_END)
+            valid |= true;
+    }
+
+	if (!valid)
 	{
 	    fprintf(stderr, "P_LoadLineDefs: Unknown special %d at line %d.\n", ld->special, i);
 	    warn++;
@@ -907,7 +921,12 @@ void P_LoadLineDefs (int lump)
 	// [crispy] warn about special linedefs without tag
 	if (ld->special && !ld->tag)
 	{
-	    switch (ld->special)
+	    if (ld->special >= GSP_START && ld->special < GSP_END
+	        && (ld->special & GSP_TRIGGER_MASK) == GSP_TRIGGER_PUSH)
+	    {
+	    // Generalized push type, no tag required
+	    }
+	    else switch (ld->special)
 	    {
 		case 1:	// Vertical Door
 		case 26:	// Blue Door/Locked

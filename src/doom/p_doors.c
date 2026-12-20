@@ -79,10 +79,16 @@ void T_VerticalDoor (vldoor_t* door)
 		break;
 		
 	      case vld_close30ThenOpen:
+	      case vld_closeOpen:
 		door->direction = 1;
 		S_StartSound(&door->sector->soundorg, sfx_doropn);
 		break;
 		
+	      case vld_blazeCloseOpen:
+		door->direction = 1;
+		S_StartSound(&door->sector->soundorg, sfx_bdopn);
+		break;
+
 	      default:
 		break;
 	    }
@@ -137,6 +143,17 @@ void T_VerticalDoor (vldoor_t* door)
 		door->topcountdown = TICRATE*30;
 		break;
 		
+	      case vld_blazeCloseOpen:
+		// [crispy] fix "fast doors make two closing sounds"
+		if (!crispy->soundfix)
+		S_StartSound(&door->sector->soundorg, sfx_bdcls);
+		// fall through
+
+	      case vld_closeOpen:
+		door->direction = 0;
+		door->topcountdown = door->topwait;
+		break;
+
 	      default:
 		break;
 	    }
@@ -151,6 +168,7 @@ void T_VerticalDoor (vldoor_t* door)
 		
 	      // [crispy] fix "fast doors reopening with wrong sound"
 	      case vld_blazeRaise:
+	      case vld_blazeCloseOpen:
 		if (crispy->soundfix)
 		{
 		door->direction = 1;
@@ -186,6 +204,8 @@ void T_VerticalDoor (vldoor_t* door)
 	      case vld_close30ThenOpen:
 	      case vld_blazeOpen:
 	      case vld_open:
+	      case vld_closeOpen:
+	      case vld_blazeCloseOpen:
 		door->sector->specialdata = NULL;
 		P_RemoveThinker (&door->thinker);  // unlink and free
 		break;

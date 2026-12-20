@@ -45,6 +45,7 @@ add_library(doom STATIC
             p_enemy.c
             p_extnodes.c
             p_extsaveg.c    p_extsaveg.h
+            p_extspec.c     p_extspec.h
             p_floor.c
             p_inter.c       p_inter.h
             p_lights.c

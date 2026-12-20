@@ -340,8 +340,10 @@ typedef enum
     vld_raiseIn5Mins,
     vld_blazeRaise,
     vld_blazeOpen,
-    vld_blazeClose
-
+    vld_blazeClose,
+    // [AP] Generalized door movers
+    vld_closeOpen,
+    vld_blazeCloseOpen
 } vldoor_e;
 
 

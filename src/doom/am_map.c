@@ -26,6 +26,7 @@
 #include "doomdef.h"
 #include "st_stuff.h"
 #include "p_local.h"
+#include "p_extspec.h" // [AP]
 #include "w_wad.h"
 #include "p_tick.h"
 
@@ -175,8 +176,16 @@ typedef enum
     no_key,
     red_key,
     yellow_key,
-    blue_key
+    blue_key,
+    all_keys  // [AP] used for generalized any key / all key doors
 } keycolor_t;
+
+const int key_line_color[4] = {
+    BLUES,
+    (YELLOWS-2),
+    (REDS-2),
+    GRIDCOLORS
+};
 
 
 //
@@ -1715,6 +1724,24 @@ static keycolor_t AM_DoorColor(int type)
 {
   if (crispy->extautomap)
   {
+    // [AP] check for generalized locked door types
+    if (type >= GSP_LD_START && type < GSP_DR_START)
+        switch (type & GSP_LD_LOCK_MASK)
+        {
+        case GSP_LD_LOCK_REDCARD:
+        case GSP_LD_LOCK_REDSKULL:
+            return red_key;
+        case GSP_LD_LOCK_BLUCARD:
+        case GSP_LD_LOCK_BLUSKULL:
+            return blue_key;
+        case GSP_LD_LOCK_YELCARD:
+        case GSP_LD_LOCK_YELSKULL:
+            return yellow_key;
+        case GSP_LD_LOCK_ANY:
+        case GSP_LD_LOCK_ALL:
+            return all_keys;
+        }
+    else
     switch (type)
     {
 	case 26:
@@ -1759,7 +1786,7 @@ void AM_drawWalls(void)
 		continue;
 	    {
 		// [crispy] draw keyed doors in their respective colors
-		// (no Boom multiple keys)
+		// [AP] added support for Boom generalized locked door types
 		// make keyed doors flash for easier visibility
 		keycolor_t amd;
 		if (!(lines[i].flags & ML_SECRET) &&
@@ -1768,13 +1795,16 @@ void AM_drawWalls(void)
 		    switch (amd)
 		    {
 			case blue_key:
-			    AM_drawMline(&l, ((leveltime & 16) ? BLUES : GRIDCOLORS));
+			    AM_drawMline(&l, key_line_color[(leveltime & 16) ? it_bluecard : 3]);
 			    continue;
 			case yellow_key:
-			    AM_drawMline(&l, ((leveltime & 16) ? (YELLOWS-2) : GRIDCOLORS));
+			    AM_drawMline(&l, key_line_color[(leveltime & 16) ? it_yellowcard : 3]);
 			    continue;
 			case red_key:
-			    AM_drawMline(&l, ((leveltime & 16) ? (REDS-2) : GRIDCOLORS));
+			    AM_drawMline(&l, key_line_color[(leveltime & 16) ? it_redcard : 3]);
+			    continue;
+			case all_keys:
+			    AM_drawMline(&l, key_line_color[(leveltime & 63) >> 4]);
 			    continue;
 			default:
 			    // [crispy] it should be impossible to reach here

@@ -23,6 +23,7 @@
 #include "deh_main.h"
 #include "doomdef.h"
 #include "p_local.h"
+#include "p_extspec.h" // [AP] Generalized line specials
 #include "i_swap.h" // [crispy] SHORT()
 #include "w_wad.h" // [crispy] W_CheckNumForName()
 #include "z_zone.h" // [crispy] PU_STATIC
@@ -368,6 +369,31 @@ P_UseSpecialLine
 	}
     }
 
+    if (line->special >= GSP_START && line->special < GSP_END)
+    {
+        linefunc_t linefunc = NULL;
+
+        if (gameversion < exe_boom && !(line->special >= GSP_LD_START && line->special < GSP_DR_START))
+            return false; // Generalized lines not allowed outside boom (except locked door types)
+        switch (line->special & GSP_TRIGGER_MASK)
+        {
+            case GSP_TRIGGER_SWITCH:
+                if (!line->tag) //jff 2/27/98 all non-manual generalized types require tag
+                    return false;
+                if (!(linefunc = P_GetGeneralizedLineFunc(thing, line)))
+                    return false;
+                if (linefunc(line))
+                    P_ChangeSwitchTexture(line,line->special & GSP_REPEATABLE);
+                return true;
+            case GSP_TRIGGER_PUSH:
+                if (!(linefunc = P_GetGeneralizedLineFunc(thing, line)))
+                    return false;
+                if (linefunc(line) && !(line->special & GSP_REPEATABLE))
+                    line->special = 0;
+                return true;
+        }
+        return false; // not a push or switch line
+    }
     
     // Switches that other things can activate.
     if (!thing->player)

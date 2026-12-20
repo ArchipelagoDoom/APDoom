@@ -133,6 +133,8 @@ static struct {
     { doom,     exe_final },
     { doom,     exe_final2 },
     { doom,     exe_chex },
+    { doom,     exe_boom }, // [AP] Boom 2.02, Boom-compatible
+    { doom,     exe_mbf }, // [AP] MBF, MBF-compatible
     { heretic,  exe_heretic_1_3 },
     { hexen,    exe_hexen_1_1 },
     { hexen,    exe_hexen_1_1r2 },

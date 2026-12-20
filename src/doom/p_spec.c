@@ -39,6 +39,7 @@
 
 #include "r_local.h"
 #include "p_local.h"
+#include "p_extspec.h" // [AP] Generalized line specials
 
 #include "g_game.h"
 
@@ -648,6 +649,25 @@ P_CrossSpecialLinePtr
         }
     }
 
+    if (line->special >= GSP_START && line->special < GSP_END)
+    {
+        linefunc_t linefunc = NULL;
+
+        if (gameversion < exe_boom && !(line->special >= GSP_LD_START && line->special < GSP_DR_START))
+            return; // Generalized lines not allowed outside boom (except locked door types)
+        if ((line->special & GSP_TRIGGER_MASK) != GSP_TRIGGER_WALK)
+            return; // not a walkover trigger
+        if (!line->tag) //jff 2/27/98 all walk generalized types require tag
+            return;
+        if (!(linefunc = P_GetGeneralizedLineFunc(thing, line)))
+            return;
+
+        ok = linefunc(line);
+        if ((ok || gameversion < exe_boom) && !(line->special & GSP_REPEATABLE))
+            line->special = 0;
+        return;
+    }
+
     if (!thing->player)
     {
 	ok = 0;
@@ -1103,6 +1123,25 @@ P_ShootSpecialLine
 {
     int		ok;
     
+    if (line->special >= GSP_START && line->special < GSP_END)
+    {
+        linefunc_t linefunc = NULL;
+
+        if (gameversion < exe_boom && !(line->special >= GSP_LD_START && line->special < GSP_DR_START))
+            return; // Generalized lines not allowed outside boom (except locked door types)
+        if ((line->special & GSP_TRIGGER_MASK) != GSP_TRIGGER_GUN)
+            return; // not a gun trigger
+        if (!line->tag) //jff 2/27/98 all gun generalized types require tag
+            return;
+        if (!(linefunc = P_GetGeneralizedLineFunc(thing, line)))
+            return;
+
+        ok = linefunc(line);
+        if (ok || gameversion < exe_boom)
+            P_ChangeSwitchTexture(line,line->special & GSP_REPEATABLE);
+        return;
+    }
+
     //	Impacts that other things can activate.
     if (!thing->player)
     {

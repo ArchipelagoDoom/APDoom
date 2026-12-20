@@ -19,6 +19,7 @@
 #include <stdlib.h>
 
 #include "doomtype.h"
+#include "doomstat.h" // [AP] gameversion
 #include "d_items.h"
 #include "info.h"
 
@@ -64,7 +65,8 @@ static void *DEH_FrameStart(deh_context_t *context, char *line)
         return NULL;
     }
 
-    if (frame_number >= DEH_VANILLA_NUMSTATES) 
+    // [AP] Silence "vanilla" warnings in complevels that aren't vanilla
+    if (frame_number >= DEH_VANILLA_NUMSTATES && gameversion < exe_boom) 
     {
         DEH_Warning(context, "Attempt to modify frame %i: this will cause "
                              "problems in Vanilla dehacked.", frame_number);

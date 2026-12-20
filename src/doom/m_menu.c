@@ -2955,7 +2955,9 @@ boolean M_Responder (event_t* ev)
         {
 	    M_StartControlPanel ();
 
-	    if (gameversion >= exe_ultimate)
+	    if (gameversion >= exe_boom)
+	        currentMenu = (gamemode == retail) ? &ReadDef2 : &ReadDef1;
+	    else if (gameversion >= exe_ultimate)
 	      currentMenu = &ReadDef2;
 	    else
 	      currentMenu = &ReadDef1;
@@ -3619,7 +3621,7 @@ void M_Init (void)
 
     // The same hacks were used in the original Doom EXEs.
 
-    if (gameversion >= exe_ultimate)
+    if (gameversion >= exe_ultimate && (gameversion < exe_boom || gamemode == retail))
     {
         MainMenu[readthis].routine = M_ReadThis2;
         ReadDef2.prevMenu = NULL;
