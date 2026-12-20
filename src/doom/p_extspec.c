@@ -38,7 +38,7 @@
 //
 // EV_AddGenDoorThinker -- Basic doors
 //
-static int EV_AddGenDoorThinker( sector_t* sec, int special )
+static int EV_AddGenDoorThinker( sector_t* sec, line_t *line )
 {
     vldoor_t* door;
 
@@ -52,7 +52,7 @@ static int EV_AddGenDoorThinker( sector_t* sec, int special )
     door->thinker.function.acp1 = (actionf_p1) T_VerticalDoor;
     door->sector = sec;
 
-    switch (special & GSP_SPEED_MASK)
+    switch (line->special & GSP_SPEED_MASK)
     {
         default:
         case GSP_SPEED_SLOW:   door->speed = VDOORSPEED;     break;
@@ -60,7 +60,7 @@ static int EV_AddGenDoorThinker( sector_t* sec, int special )
         case GSP_SPEED_FAST:   door->speed = VDOORSPEED * 4; break;
         case GSP_SPEED_TURBO:  door->speed = VDOORSPEED * 8; break;
     }
-    switch (special & GSP_DR_DELAY_MASK)
+    switch (line->special & GSP_DR_DELAY_MASK)
     {
         default:
         case GSP_DR_DELAY_SHORT:    door->topwait = 35;            break;
@@ -70,7 +70,7 @@ static int EV_AddGenDoorThinker( sector_t* sec, int special )
     }
 
     int blazing = (door->speed > VDOORSPEED * 2);
-    switch (special & GSP_DR_KIND_MASK)
+    switch (line->special & GSP_DR_KIND_MASK)
     {
         case GSP_DR_KIND_OPENCLOSE:
             door->direction = 1;
@@ -114,7 +114,7 @@ static int EV_AddGenDoorThinker( sector_t* sec, int special )
 //
 // EV_AddGenLockedDoorThinker -- Key locked doors
 //
-static int EV_AddGenLockedDoorThinker( sector_t *sec, int special )
+static int EV_AddGenLockedDoorThinker( sector_t *sec, line_t *line )
 {
     vldoor_t* door;
 
@@ -132,7 +132,7 @@ static int EV_AddGenLockedDoorThinker( sector_t *sec, int special )
     door->topheight -= 4*FRACUNIT;
     door->direction = 1;
 
-    switch (special & GSP_SPEED_MASK)
+    switch (line->special & GSP_SPEED_MASK)
     {
         default:
         case GSP_SPEED_SLOW:   door->speed = VDOORSPEED;     break;
@@ -143,13 +143,13 @@ static int EV_AddGenLockedDoorThinker( sector_t *sec, int special )
 
     if (door->speed > VDOORSPEED * 2)
     {
-        door->type = (special & GSP_LD_STAYOPEN) ? vld_blazeOpen : vld_blazeRaise;
+        door->type = (line->special & GSP_LD_STAYOPEN) ? vld_blazeOpen : vld_blazeRaise;
         if (door->topheight != sec->ceilingheight)
             S_StartSound(&door->sector->soundorg, sfx_bdopn);
     }
     else
     {
-        door->type = (special & GSP_LD_STAYOPEN) ? vld_open : vld_normal;
+        door->type = (line->special & GSP_LD_STAYOPEN) ? vld_open : vld_normal;
         if (door->topheight != sec->ceilingheight)
             S_StartSound(&door->sector->soundorg, sfx_doropn);
     }
@@ -162,19 +162,19 @@ static int EV_AddGenLockedDoorThinker( sector_t *sec, int special )
 // Checks the trigger mask for the line and calls the specified function on all
 // appropriate sectors. Returns true if any thinkers were added
 //
-static int EV_AddGenThinker( line_t *line, int (*addthinkfunc)(sector_t*, int) )
+static int EV_AddGenThinker( line_t *line, int (*addthinkfunc)(sector_t*, line_t*) )
 {
     int rtn = 0;
     if ((line->special & GSP_TRIGGER_MASK) == GSP_TRIGGER_PUSH)
     {
         if (line->backsector)
-            rtn |= addthinkfunc(line->backsector, line->special);
+            rtn |= addthinkfunc(line->backsector, line);
     }
     else
     {
         int secnum = -1;
         while ((secnum = P_FindSectorFromLineTag(line, secnum)) >= 0)
-            rtn |= addthinkfunc(&sectors[secnum], line->special);
+            rtn |= addthinkfunc(&sectors[secnum], line);
     }
     return rtn;
 }

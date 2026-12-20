@@ -167,7 +167,7 @@
 
 // FC: Flags shared by Floors and Ceilings
 
-#define GSP_FC_MODELHEIGHT    0x0020 // If change mask is nonzero
+#define GSP_FC_NUMERICMODEL   0x0020 // If change mask is nonzero
 #define GSP_FC_MONSTERS       0x0020 // If change mask is zero
 
 #define GSP_FC_DIR_UP         0x0040
