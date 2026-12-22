@@ -1439,7 +1439,7 @@ static void SCDoKill(void)
 
 static boolean SCKill(int option)
 {
-    if (ap_state.ep == 0 && ap_state.map == 0)
+    if (demoplayback || (ap_state.ep == 0 && ap_state.map == 0))
         P_SetMessage(&players[consoleplayer], "YOU AREN'T IN A LEVEL!", true);
     else if (!players[consoleplayer].mo || players[consoleplayer].health <= 0)
     {

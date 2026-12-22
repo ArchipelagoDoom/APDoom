@@ -1870,7 +1870,7 @@ void M_KillResponse(int key)
 
 void M_Kill(int choice)
 {
-    if (ap_state.ep == 0 && ap_state.map == 0)
+    if (demoplayback || (ap_state.ep == 0 && ap_state.map == 0))
         M_StartMessage(DEH_String("you aren't in a level!\n\n" PRESSKEY), NULL, false);
     else if (!(players[consoleplayer].mo && players[consoleplayer].playerstate == PST_LIVE && !paused))
         M_StartMessage(DEH_String("you can't reset the level right now.\n\n" PRESSKEY), NULL, false);
