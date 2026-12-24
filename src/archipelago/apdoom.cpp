@@ -492,7 +492,7 @@ void ap_init_map_tweaks(ap_level_index_t idx, allowed_tweaks_t type_mask)
 {
 	// If map isn't present (has no tweaks), do nothing.
 	// Also do nothing if AP functions are disabled.
-	if (ap_force_disable_behaviors
+	if (ap_game_mode == GAMEMODE_DISABLED
 		|| map_tweak_list.count(idx.ep) == 0
 		|| map_tweak_list[idx.ep].count(idx.map) == 0)
 	{
