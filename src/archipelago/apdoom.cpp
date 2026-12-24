@@ -450,33 +450,40 @@ ap_level_index_t *ap_get_available_levels(void)
 
 // These are used to do iteration with ap_get_map_tweaks
 static ap_level_index_t gmt_level;
-static allowed_tweaks_t gmt_type_mask;
-static unsigned int gmt_i;
+static allowed_tweaks_t gmt_type_mask = TWEAK_END;
+static unsigned int gmt_i = 0;
 
 void ap_init_map_tweaks(ap_level_index_t idx, allowed_tweaks_t type_mask)
 {
+	// If map isn't present (has no tweaks), do nothing.
+	// Also do nothing if AP functions are disabled.
+	if (ap_force_disable_behaviors
+		|| map_tweak_list.count(idx.ep) == 0
+		|| map_tweak_list[idx.ep].count(idx.map) == 0)
+	{
+		gmt_type_mask = TWEAK_END;
+		return;
+	}
+
 	gmt_i = 0;
-	gmt_level.ep = idx.ep;
-	gmt_level.map = idx.map;
+	gmt_level = idx;
 	gmt_type_mask = type_mask;
 }
 
 ap_maptweak_t *ap_get_map_tweaks()
 {
-	// If map isn't present (has no tweaks), do nothing.
-	if (map_tweak_list.count(gmt_level.ep) == 0
-		|| map_tweak_list[gmt_level.ep].count(gmt_level.map) == 0)
+	if (gmt_type_mask != TWEAK_END)
 	{
-		return NULL;		
-	}
-
-	std::vector<ap_maptweak_t> &tweak_list = map_tweak_list[gmt_level.ep][gmt_level.map];
-	while (gmt_i < tweak_list.size())
-	{
-		ap_maptweak_t *tweak = &tweak_list[gmt_i++];
-		if ((tweak->type & TWEAK_TYPE_MASK) != gmt_type_mask)
-			continue;
-		return tweak;
+		std::vector<ap_maptweak_t> &tweak_list = map_tweak_list[gmt_level.ep][gmt_level.map];
+		while (gmt_i < tweak_list.size())
+		{
+			ap_maptweak_t *tweak = &tweak_list[gmt_i++];
+			if ((tweak->type & TWEAK_TYPE_MASK) != gmt_type_mask)
+				continue;
+			return tweak;
+		}
+		// Tweak list over, set sentinel value
+		gmt_type_mask = TWEAK_END;
 	}
 	return NULL;
 }

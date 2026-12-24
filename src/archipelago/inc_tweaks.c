@@ -6,7 +6,6 @@
 
 static void P_TweakSector(mapsector_t *sector, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_SECTOR_SPECIAL:     sector->special = tweak->value;               break;
@@ -23,7 +22,6 @@ static void P_TweakSector(mapsector_t *sector, ap_maptweak_t *tweak)
 
 static void P_TweakMapThing(mapthing_t *mapthing, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_MAPTHING_X:     mapthing->x = tweak->value;       break;
@@ -44,7 +42,6 @@ static void P_TweakMapThing(mapthing_t *mapthing, ap_maptweak_t *tweak)
 
 static void P_TweakHub(mapthing_t *hub, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_HUB_X:     hub->x = tweak->value;     break;
@@ -58,7 +55,6 @@ static void P_TweakHub(mapthing_t *hub, ap_maptweak_t *tweak)
 
 static void P_TweakLinedef(maplinedef_t *linedef, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_LINEDEF_SPECIAL: linedef->special = tweak->value; break;
@@ -84,7 +80,6 @@ static void P_TweakLinedef(maplinedef_t *linedef, ap_maptweak_t *tweak)
 
 static void P_TweakSidedef(mapsidedef_t *sidedef, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_SIDEDEF_LOWER:  memcpy(sidedef->bottomtexture, tweak->string, 8); break;
@@ -100,7 +95,6 @@ static void P_TweakSidedef(mapsidedef_t *sidedef, ap_maptweak_t *tweak)
 
 static void P_TweakMeta(ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     switch (tweak->type)
     {
         case TWEAK_META_BEHAVES_AS:
@@ -159,7 +153,6 @@ static void P_TweakMeta(ap_maptweak_t *tweak)
 
 static void P_TweakSegsForLinedef(mapseg_t* segs, int numsegs, ap_maptweak_t *tweak)
 {
-    if (ap_force_disable_behaviors) return;
     if (tweak->type != TWEAK_LINEDEF_FLIP) return;
     if (!tweak->value) return;
 
