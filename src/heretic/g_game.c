@@ -2594,7 +2594,7 @@ void G_InitNew(skill_t skill, int episode, int map)
     const char *ep6Sky = DEH_String(RemasterSky ? "SKY6" : "SKY1");
 
     // [AP] Override skill if not doing something like playing a demo
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         skill = (skill_t)ap_state.difficulty;
 
     ap_state.ep = episode;
@@ -2932,7 +2932,7 @@ static const char *defdemoname;
 void G_DeferedPlayDemo(const char *name)
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     defdemoname = name;
@@ -3010,7 +3010,7 @@ void G_DoPlayDemo(void)
 void G_TimeDemo(char *name)
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     skill_t skill;

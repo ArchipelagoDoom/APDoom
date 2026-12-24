@@ -67,6 +67,39 @@ static Json::Value AP_ReadJson(const std::string &data)
 }
 
 
+static Json::Value AP_ReadObfuscatedJson(const char *data, size_t size)
+{
+	if (size <= 4)
+		return Json::nullValue;
+
+	// As stated in id1Common, this isn't meant to be truly secure.
+	// It's meant to stop the casual nosy person from seeing things by poking around.
+	uint8_t state[4] = {0x44, 0x4F, 0x4F, 0x4D};
+	char *decoded = new char[size];
+	char *out_p = decoded;
+
+	// Retrieve the key (random starting state) using known plaintext.
+	for (size_t i = 0; i < 4; ++i)
+		state[i] ^= data[i];
+	// Now reverse our bit of XORing.
+	for (size_t i = 0; i < size; ++i)
+	{
+		*out_p = (*data++ ^ state[i&3]);
+		state[i&3] += *out_p++;
+	}
+
+	Json::Value result = AP_ReadJson(decoded+4, size-4);
+	delete[] decoded;
+	return result;
+}
+
+
+static std::string AP_DumpJson(const Json::Value &value)
+{
+	Json::FastWriter writer;
+	return writer.write(value);
+}
+
 ap_game_t ap_base_game; // doom, doom2, or heretic (see local.hpp)
 
 const ap_worldinfo_t *ap_world_info;
@@ -79,10 +112,9 @@ int ap_episode_count = -1;
 int ap_backwards_compatibility = false; // Pretending to be 1.2.0
 #endif
 
+ap_gamemode_t ap_game_mode; // Type of game: Online, offline, practice... (see apdoom.h)
 int ap_race_mode = false; // Server reports this is a race, not casual.
-int ap_practice_mode = false; // Not connected to a server, simulate play.
-int ap_debug_mode = false; // -apdebug: Give extra info, if offline then enable some extra tools.
-int ap_force_disable_behaviors = false; // For demo compatibility.
+int ap_debug_mode = false; // -apdebug: Give extra info, if practice mode then enable some extra tools.
 int64_t initial_timestamp = 0; // Time that the seed was started.
 
 int ap_countdown_timer = -1; // Last countdown number given by the server.
@@ -100,8 +132,10 @@ static std::vector<int64_t> ap_item_queue; // We queue when we're in the menu.
 static bool ap_was_connected = false; // Got connected at least once. That means the state is valid
 static std::set<int64_t> ap_progressive_locations;
 static std::set<int64_t> suppressed_locations; // Locations that don't exist in current multiworld (checksanity, etc)
+static std::map<int64_t, int64_t> offline_location_info; // Map of location to item
 static bool ap_initialized = false;
 static std::vector<std::pair<std::string, ap_messagefilter_t>> ap_cached_messages;
+static std::string ap_player_name;
 static std::string ap_seed_string;
 static std::vector<ap_notification_icon_t> ap_notification_icons;
 static bool ap_items_synced = false;
@@ -228,13 +262,14 @@ void f_locrecv(int64_t loc_id);
 void f_locinfo(std::vector<AP_NetworkItem> loc_infos);
 void f_deathlink(std::string source, std::string cause);
 void f_energylink(std::string json_blob);
-void load_state();
+int load_state(); // returns nonzero if successful
 void save_state();
 void APSend(std::string msg);
 
-static void ap_fake_item_msg(int item_id, const char *sender);
+static void ap_fake_item_msg(int item_id, const char *sender = NULL);
 static void ap_energylink_pool_update(void);
-static void ap_energylink_simulate(void);
+static int64_t ap_energylink_simget(void);
+static void ap_energylink_simset(int64_t value);
 
 // ===== PWAD SUPPORT =========================================================
 // All of these are loaded from json on game startup.
@@ -613,10 +648,32 @@ static void make_init_file(const char *contents)
 }
 
 
+static void set_save_path(std::string seed_name)
+{
+	if (ap_settings.save_dir != NULL)
+		ap_save_path = ap_settings.save_dir;
+	else
+		ap_save_path = std::filesystem::current_path() / "save";
+
+	bool is_numerical_seed = (seed_name.find_first_not_of("0123456789") == std::string::npos);
+	ap_seed_string = (is_numerical_seed ? "AP_" : "") + seed_name + "_" + string_to_hex(ap_player_name.c_str());
+	ap_save_path /= ap_world_info->shortname;
+	ap_save_path /= ap_seed_string;
+
+	// Create a directory where saves will go for this AP seed.
+#if defined(_WIN32) && defined(__GNUC__)
+	printf("APDOOM: Save directory: %ls\n", ap_save_path.c_str());
+#elif defined(_WIN32)
+	printf("APDOOM: Save directory: %ws\n", ap_save_path.c_str());
+#else
+	printf("APDOOM: Save directory: %s\n", ap_save_path.c_str());
+#endif
+	std::filesystem::create_directories(ap_save_path);
+}
+
+
 int apdoom_init(ap_settings_t* settings)
 {
-	printf("%s\n", APDOOM_VERSION_FULL_TEXT);
-
 #if 0 // If there's an invalid memory access being done here, I want to find it.
 	ap_notification_icons.reserve(4096); // 1MB. A bit exessive, but I got a crash with invalid strings and I cannot figure out why. Let's not take any chances...
 #endif
@@ -697,6 +754,8 @@ int apdoom_init(ap_settings_t* settings)
 	}
 
 	ap_settings = *settings;
+	ap_game_mode = ap_settings.gamemode;
+	initial_timestamp = (int64_t)time(NULL);
 
 	if (ap_settings.override_skill)
 		ap_state.difficulty = ap_settings.skill;
@@ -711,16 +770,35 @@ int apdoom_init(ap_settings_t* settings)
 	if (ap_settings.override_reset_level_on_death)
 		ap_state.reset_level_on_death = ap_settings.reset_level_on_death;
 
-	if (ap_practice_mode) // Practice game, no connection
+	switch (ap_game_mode)
 	{
+	case GAMEMODE_DISABLED: // Disabling behaviors for demo play, etc
+		// Do the barest minimum init impossible.
+		for (int ep = 0; ep < ap_episode_count; ++ep)
+			ap_state.episodes[ep] = 1;
+
+		ap_player_name = "";
+		ap_seed_string = "";
+		ap_save_path = ".";
+		break;
+
+	case GAMEMODE_PRACTICE: // Practice game, no connection
 		printf("APDOOM: Initializing Game: \"%s\", Practice Mode\n", settings->game);
 
 		// Select all episodes.
 		for (int ep = 0; ep < ap_episode_count; ++ep)
 			ap_state.episodes[ep] = 1;
 
-		ap_settings.player_name = "Player";
-		recalc_max_ammo();
+		// We know all levels will be enabled, so we can unlock them all here.
+		// In practice + debug, lock all maps (to debug the level select)
+		for (ap_level_index_t *idx = ap_get_all_levels(); idx->ep != -1; ++idx)
+		{
+			auto level_state = ap_get_level_state(*idx);
+			level_state->unlocked = (ap_debug_mode ? 0 : 1);
+			level_state->has_map = 1;
+		}
+
+		ap_player_name = "Player";
 
 		srand((unsigned int)time(NULL));
 		ap_seed_string = "practmp_" + std::to_string(rand());
@@ -729,75 +807,168 @@ int apdoom_init(ap_settings_t* settings)
 
 		// If debugging, enable EnergyLink menus.
 		if (ap_debug_mode)
-			ap_energylink_simulate();
-	}
-	else
-	{
-
-	// Old versions of the Doom II APWorld did not put goal in slotdata at all.
-	// This means f_goal never gets called for those slots.
-	detected_old_apworld = true;
-
-	printf("APDOOM: Initializing Game: \"%s\", Server: %s, Slot: %s\n", settings->game, settings->ip, settings->player_name);
-	AP_NetworkVersion version = {0, 6, 8};
-	AP_SetClientVersion(&version);
-    AP_Init(ap_settings.ip, ap_settings.game, ap_settings.player_name, ap_settings.passwd);
-	AP_SetDeathLinkSupported(ap_settings.force_deathlink_off ? false : true);
-	AP_SetDeathLinkRecvCallback(f_deathlink);
-	AP_SetItemClearCallback(f_itemclr);
-	AP_SetItemRecvCallback(f_itemrecv);
-	AP_SetLocationCheckedCallback(f_locrecv);
-	AP_SetLocationInfoCallback(f_locinfo);
-	AP_RegisterSlotDataRawCallback("goal", f_goal);
-	AP_RegisterSlotDataIntCallback("difficulty", f_difficulty);
-	AP_RegisterSlotDataIntCallback("reset_level_on_death", f_reset_level_on_death);
-	AP_RegisterSlotDataIntCallback("random_monsters", f_random_monsters);
-	AP_RegisterSlotDataIntCallback("random_pickups", f_random_items);
-	AP_RegisterSlotDataIntCallback("random_music", f_random_music);
-#ifdef BACKWARDS_COMPATIBILITY_1_2_0
-	if (ap_backwards_compatibility)
-	{
-		AP_RegisterSlotDataIntCallback("check_sanity", f_check_sanity);
-		AP_RegisterSlotDataIntCallback("episode1", f_episode1);
-		AP_RegisterSlotDataIntCallback("episode2", f_episode2);
-		AP_RegisterSlotDataIntCallback("episode3", f_episode3);
-		AP_RegisterSlotDataIntCallback("episode4", f_episode4);
-		AP_RegisterSlotDataIntCallback("episode5", f_episode5);
-		AP_RegisterSlotDataIntCallback("ammo1start", f_ammo1start);
-		AP_RegisterSlotDataIntCallback("ammo2start", f_ammo2start);
-		AP_RegisterSlotDataIntCallback("ammo3start", f_ammo3start);
-		AP_RegisterSlotDataIntCallback("ammo4start", f_ammo4start);
-		AP_RegisterSlotDataIntCallback("ammo5start", f_ammo5start);
-		AP_RegisterSlotDataIntCallback("ammo6start", f_ammo6start);
-		AP_RegisterSlotDataIntCallback("ammo1add", f_ammo1add);
-		AP_RegisterSlotDataIntCallback("ammo2add", f_ammo2add);
-		AP_RegisterSlotDataIntCallback("ammo3add", f_ammo3add);
-		AP_RegisterSlotDataIntCallback("ammo4add", f_ammo4add);
-		AP_RegisterSlotDataIntCallback("ammo5add", f_ammo5add);
-		AP_RegisterSlotDataIntCallback("ammo6add", f_ammo6add);
-	}
-	else
-	{
-#endif
-		AP_RegisterSlotDataRawCallback("suppressed_locations", f_suppressed_locations);
-		AP_RegisterSlotDataRawCallback("episodes", f_episodes);
-		AP_RegisterSlotDataRawCallback("ammo_start", f_ammo_start);
-		AP_RegisterSlotDataRawCallback("ammo_add", f_ammo_add);
-#ifdef BACKWARDS_COMPATIBILITY_1_2_0
-	}
-#endif
-	AP_RegisterSlotDataRawCallback("energy_link", f_energylink);
-	if (ap_base_game != ap_game_t::heretic)
-		AP_RegisterSlotDataIntCallback("flip_levels", f_flip_levels);
-    AP_Start();
-
-	// Block DOOM until connection succeeded or failed
-	auto start_time = std::chrono::steady_clock::now();
-	while (true)
-	{
-		bool should_break = false;
-		switch (AP_GetConnectionStatus())
 		{
+			f_energylink("1");
+			ap_energylink_simset(10000 * AP_ENERGYLINK_RATIO);
+		}
+		break;
+
+	case GAMEMODE_OFFLINE:
+		printf("APDOOM: Initializing Game: \"%s\", Offline, Seed: %s\n", settings->game, settings->ip);
+		{
+			// JSON structures inside of the .apdoom seed file.
+			Json::Value manifest, slotdata, locations;
+
+			APZipReader *seedfile = APZipReader_FromFile(settings->ip);
+			if (!seedfile)
+			{
+				printf("APDOOM: File does not exist or is not readable.\n");
+				make_init_file("FileNotFound");
+				return 0;
+			}
+			APZipFile *manifest_file = APZipReader_GetFile(seedfile, "archipelago.json");
+			APZipFile *locations_file = APZipReader_GetFile(seedfile, "locations.dat");
+			APZipFile *slotdata_file = APZipReader_GetFile(seedfile, "slot_data.json");
+
+			// Every file is necessary, bail if anything's missing
+			if (!manifest_file || !locations_file || !slotdata_file)
+			{
+				printf("APDOOM: The given seed file does not contain valid data, redownload and try again.\n");
+				make_init_file("InvalidSeed");
+				return 0;
+			}
+
+			manifest = AP_ReadJson(manifest_file->data, manifest_file->size);
+			slotdata = AP_ReadJson(slotdata_file->data, slotdata_file->size);
+			locations = AP_ReadObfuscatedJson(locations_file->data, locations_file->size);
+			APZipReader_Close(seedfile);
+
+			// Bail if any object is the wrong type, we're missing expected fields
+			if (!manifest.isObject() || !slotdata.isObject() || !locations.isArray()
+				|| !manifest.isMember("player_name") || !manifest.isMember("seed_name") || !manifest.isMember("game")
+				|| !slotdata.isMember("episodes") || !slotdata.isMember("goal"))
+			{
+				printf("APDOOM: The given seed file does not contain valid data, redownload and try again.\n");
+				make_init_file("InvalidSeed");
+				return 0;
+			}
+			else if (manifest["game"].asString() != ap_world_info->apname)
+			{
+				printf("APDOOM: A valid seed file was loaded, but was for a different game.\n"
+					   "Please use the correct game (%s) to load this seed file.\n", manifest["game"].asCString());
+				make_init_file("InvalidGame");
+				return 0;
+			}
+
+			ap_player_name = manifest["player_name"].asString();
+			ap_race_mode = manifest["is_race"].asBool();
+			set_save_path(manifest["seed_name"].asString());
+
+			// Giant ugly block of emulating receiving slot data from the server
+			if (slotdata.isMember("difficulty"))           f_difficulty(slotdata["difficulty"].asInt());
+			if (slotdata.isMember("reset_level_on_death")) f_reset_level_on_death(slotdata["reset_level_on_death"].asInt());
+			if (slotdata.isMember("random_monsters"))      f_random_monsters(slotdata["random_monsters"].asInt());
+			if (slotdata.isMember("random_pickups"))       f_random_items(slotdata["random_pickups"].asInt());
+			if (slotdata.isMember("random_music"))         f_random_music(slotdata["random_music"].asInt());
+			if (slotdata.isMember("flip_levels"))          f_flip_levels(slotdata["flip_levels"].asInt());
+			if (slotdata.isMember("goal"))                 f_goal(AP_DumpJson(slotdata["goal"]));
+			if (slotdata.isMember("suppressed_locations")) f_suppressed_locations(AP_DumpJson(slotdata["suppressed_locations"]));
+			if (slotdata.isMember("episodes"))             f_episodes(AP_DumpJson(slotdata["episodes"]));
+			if (slotdata.isMember("ammo_start"))           f_ammo_start(AP_DumpJson(slotdata["ammo_start"]));
+			if (slotdata.isMember("ammo_add"))             f_ammo_add(AP_DumpJson(slotdata["ammo_add"]));
+			if (slotdata.isMember("energy_link"))          f_energylink(AP_DumpJson(slotdata["energy_link"]));
+
+			int state_loaded = load_state();
+			for (auto &location : locations)
+			{
+				int64_t loc_id = location[0].asInt64();
+				int64_t item_id = location[2].asInt64();
+				int flags = location[1].asInt();
+
+				if (loc_id < 0)
+				{
+					// This is a starting inventory item! Grant it immediately.
+					if (!state_loaded)
+						ap_fake_item_msg(item_id, "Archipelago");
+					f_itemrecv(item_id, state_loaded);
+				}
+				else
+				{
+					// This is a regular item, mark where it's supposed to go.
+					offline_location_info.insert({loc_id, item_id});
+					if (flags & 1)
+						ap_progressive_locations.insert(loc_id);
+				}
+			}
+			ap_was_connected = true;
+		}
+		break;
+
+	case GAMEMODE_ONLINE:
+		printf("APDOOM: Initializing Game: \"%s\", Server: %s, Slot: %s\n", settings->game, settings->ip, settings->player_name);
+
+		// Old versions of the Doom II APWorld did not put goal in slotdata at all.
+		// This means f_goal never gets called for those slots.
+		detected_old_apworld = true;
+
+		AP_NetworkVersion version = {0, 6, 8};
+		AP_SetClientVersion(&version);
+		AP_Init(ap_settings.ip, ap_settings.game, ap_settings.player_name, ap_settings.passwd);
+		AP_SetDeathLinkSupported(ap_settings.force_deathlink_off ? false : true);
+		AP_SetDeathLinkRecvCallback(f_deathlink);
+		AP_SetItemClearCallback(f_itemclr);
+		AP_SetItemRecvCallback(f_itemrecv);
+		AP_SetLocationCheckedCallback(f_locrecv);
+		AP_SetLocationInfoCallback(f_locinfo);
+		AP_RegisterSlotDataRawCallback("goal", f_goal);
+		AP_RegisterSlotDataIntCallback("difficulty", f_difficulty);
+		AP_RegisterSlotDataIntCallback("reset_level_on_death", f_reset_level_on_death);
+		AP_RegisterSlotDataIntCallback("random_monsters", f_random_monsters);
+		AP_RegisterSlotDataIntCallback("random_pickups", f_random_items);
+		AP_RegisterSlotDataIntCallback("random_music", f_random_music);
+#ifdef BACKWARDS_COMPATIBILITY_1_2_0
+		if (ap_backwards_compatibility)
+		{
+			AP_RegisterSlotDataIntCallback("check_sanity", f_check_sanity);
+			AP_RegisterSlotDataIntCallback("episode1", f_episode1);
+			AP_RegisterSlotDataIntCallback("episode2", f_episode2);
+			AP_RegisterSlotDataIntCallback("episode3", f_episode3);
+			AP_RegisterSlotDataIntCallback("episode4", f_episode4);
+			AP_RegisterSlotDataIntCallback("episode5", f_episode5);
+			AP_RegisterSlotDataIntCallback("ammo1start", f_ammo1start);
+			AP_RegisterSlotDataIntCallback("ammo2start", f_ammo2start);
+			AP_RegisterSlotDataIntCallback("ammo3start", f_ammo3start);
+			AP_RegisterSlotDataIntCallback("ammo4start", f_ammo4start);
+			AP_RegisterSlotDataIntCallback("ammo5start", f_ammo5start);
+			AP_RegisterSlotDataIntCallback("ammo6start", f_ammo6start);
+			AP_RegisterSlotDataIntCallback("ammo1add", f_ammo1add);
+			AP_RegisterSlotDataIntCallback("ammo2add", f_ammo2add);
+			AP_RegisterSlotDataIntCallback("ammo3add", f_ammo3add);
+			AP_RegisterSlotDataIntCallback("ammo4add", f_ammo4add);
+			AP_RegisterSlotDataIntCallback("ammo5add", f_ammo5add);
+			AP_RegisterSlotDataIntCallback("ammo6add", f_ammo6add);
+		}
+		else
+		{
+#endif
+			AP_RegisterSlotDataRawCallback("suppressed_locations", f_suppressed_locations);
+			AP_RegisterSlotDataRawCallback("episodes", f_episodes);
+			AP_RegisterSlotDataRawCallback("ammo_start", f_ammo_start);
+			AP_RegisterSlotDataRawCallback("ammo_add", f_ammo_add);
+#ifdef BACKWARDS_COMPATIBILITY_1_2_0
+		}
+#endif
+		AP_RegisterSlotDataRawCallback("energy_link", f_energylink);
+		if (ap_base_game != ap_game_t::heretic)
+			AP_RegisterSlotDataIntCallback("flip_levels", f_flip_levels);
+		AP_Start();
+
+		// Block DOOM until connection succeeded or failed
+		auto start_time = std::chrono::steady_clock::now();
+		while (!ap_was_connected)
+		{
+			switch (AP_GetConnectionStatus())
+			{
 			case AP_ConnectionStatus::Connected:
 				// Connected, but not authenticated. Likely fetching datapackages.
 				break;
@@ -852,31 +1023,8 @@ int apdoom_init(ap_settings_t* settings)
 					printf("  Time: %f\n", ap_room_info.time);
 				}
 
-				ap_was_connected = true;
-				if (ap_settings.save_dir != NULL)
-					ap_save_path = ap_settings.save_dir;
-				else
-					ap_save_path = std::filesystem::current_path() / "save";
-
-				bool is_numerical_seed = (ap_room_info.seed_name.find_first_not_of("0123456789") == std::string::npos);
-				ap_seed_string = (is_numerical_seed ? "AP_" : "") + ap_room_info.seed_name + "_" + string_to_hex(ap_settings.player_name);
-				ap_save_path /= ap_world_info->shortname;
-				ap_save_path /= ap_seed_string;
-
-				// Create a directory where saves will go for this AP seed.
-#if defined(_WIN32) && defined(__GNUC__)
-				printf("APDOOM: Save directory: %ls\n", ap_save_path.c_str());
-#elif defined(_WIN32)
-				printf("APDOOM: Save directory: %ws\n", ap_save_path.c_str());
-#else
-				printf("APDOOM: Save directory: %s\n", ap_save_path.c_str());
-#endif
-				std::filesystem::create_directories(ap_save_path);
-
-				// Make sure that ammo starts at correct base values no matter what
-				recalc_max_ammo();
-
-				initial_timestamp = (int64_t)time(NULL);
+				ap_player_name = ap_settings.player_name;
+				set_save_path(ap_room_info.seed_name);
 				load_state();
 
 				// Ask the server for race mode state.
@@ -885,7 +1033,7 @@ int apdoom_init(ap_settings_t* settings)
 				race_mode_request.value = &ap_race_mode;
 				AP_GetServerData(&race_mode_request);
 
-				should_break = true;
+				ap_was_connected = true;
 				break;
 			}
 			case AP_ConnectionStatus::ConnectionRefused:
@@ -929,12 +1077,19 @@ int apdoom_init(ap_settings_t* settings)
 					return 0;
 				}
 				break;
+			}
+			if (!ap_was_connected)
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
-		if (should_break) break;
-		std::this_thread::sleep_for(std::chrono::milliseconds(100));
-	}
+		break;
+	} // switch (ap_game_mode)
 
-	} // if (ap_practice_mode)
+	// ------------------------------------------------------------------------
+	// At this point, we are ready to play and know our settings.
+	// Make sure our game state is set up appropriately.
+
+	// Make sure that ammo starts at correct base values no matter what
+	recalc_max_ammo();
 
 	// If none episode is selected, select the first one.
 	int ep_count = 0;
@@ -954,18 +1109,6 @@ int apdoom_init(ap_settings_t* settings)
 			idx_avail_levels.push_back(*idx);
 	}
 	idx_avail_levels.emplace_back(ap_level_index_t{-1, -1});
-
-	// Enable all maps by default in practice mode
-	// In practice+debug, lock all maps (to debug the level select)
-	if (ap_practice_mode)
-	{
-		for (ap_level_index_t *idx = ap_get_available_levels(); idx->ep != -1; ++idx)
-		{
-			auto level_state = ap_get_level_state(*idx);
-			level_state->unlocked = (ap_debug_mode ? 0 : 1);
-			level_state->has_map = 1;
-		}
-	}
 
 #ifdef BACKWARDS_COMPATIBILITY_1_2_0
 	if (ap_backwards_compatibility && ap_state.goal > 0)
@@ -1052,7 +1195,7 @@ int apdoom_init(ap_settings_t* settings)
 	}
 
 	// Scout locations to see which are progressive
-	if (ap_practice_mode)
+	if (ap_game_mode != GAMEMODE_ONLINE)
 	{
 		// Do no action when offline.
 	}
@@ -1101,7 +1244,8 @@ int apdoom_init(ap_settings_t* settings)
 		printf("APDOOM: Scout locations cached loaded\n");
 	}
 	
-	printf("APDOOM: Initialized\n");
+	if (ap_game_mode != GAMEMODE_DISABLED)
+		printf("APDOOM: Initialized\n");
 	ap_initialized = true;
 	make_init_file("OK");
 	return 1;
@@ -1124,7 +1268,7 @@ void apdoom_shutdown(int is_error)
 
 	if (ap_was_connected)
 		save_state();
-	if (!ap_practice_mode)
+	if (ap_game_mode == GAMEMODE_ONLINE)
 		AP_Shutdown();
 
 	// May as well clean up after ourselves
@@ -1169,7 +1313,7 @@ const char* get_power_name(int weapon)
 }
 
 
-void load_state()
+int load_state()
 {
 	printf("APDOOM: Load state\n");
 
@@ -1177,7 +1321,7 @@ void load_state()
 	if (!f.is_open())
 	{
 		printf("  None found.\n");
-		return; // Could be no state yet, that's fine
+		return 0; // Could be no state yet, that's fine
 	}
 	Json::Value json;
 	try
@@ -1188,10 +1332,16 @@ void load_state()
 	{
 		f.close();
 		printf("  Error loading state.\n");
-		return;
+		return 0;
 	}
 
 	f.close();
+
+	if (json.get("_game_mode", GAMEMODE_ONLINE) != ap_game_mode)
+	{
+		printf("  State is for the wrong game mode; ignoring.\n");
+		return 0;
+	}
 
 	initial_timestamp = json.get("launcher_data", Json::objectValue).get("_initial_timestamp", 0).asInt64();
 	if (!initial_timestamp)
@@ -1293,13 +1443,22 @@ void load_state()
 	printf("  Episode: %i\n", ap_state.ep);
 	printf("  Map: %i\n", ap_state.map);
 
-	for (const auto& prog_json : json["progressive_locations"])
+	// Gamemode-dependent fields
+	if (ap_game_mode == GAMEMODE_ONLINE)
 	{
-		ap_progressive_locations.insert(prog_json.asInt64());
+		for (const auto& prog_json : json["progressive_locations"])
+		{
+			ap_progressive_locations.insert(prog_json.asInt64());
+		}
+	}
+	else if (ap_game_mode == GAMEMODE_OFFLINE)
+	{
+		ap_energylink_simset(json["energy_link"].asInt64());
 	}
 	
 	json_get_bool_or(json["victory"], ap_state.victory);
 	printf("  Victory state: %s\n", ap_state.victory ? "true" : "false");
+	return 1;
 }
 
 
@@ -1326,44 +1485,46 @@ static Json::Value serialize_level(int ep, int map)
 
 void save_state()
 {
-	if (ap_practice_mode)
-		return;
+	if (ap_game_mode == GAMEMODE_PRACTICE || ap_game_mode == GAMEMODE_DISABLED)
+		return; // Don't save state for practice, or if disabled.
 
 	Json::Value json;
+	json["_game_mode"] = ap_game_mode;
 
 	// Connection info
-	if (!ap_practice_mode)
-	{
-		Json::Value json_launchdata;
-		json_launchdata["_last_timestamp"] = (int64_t)time(NULL);
-		json_launchdata["_initial_timestamp"] = initial_timestamp;
+	Json::Value json_launchdata;
+	json_launchdata["_last_timestamp"] = (int64_t)time(NULL);
+	json_launchdata["_initial_timestamp"] = initial_timestamp;
 
+	if (ap_settings.extra_args)
+		json_launchdata["extra_args"] = ap_settings.extra_args;
+
+	Json::Value json_override(Json::objectValue);
+	if (ap_settings.override_skill)
+		json_override["skill"] = ap_settings.skill + 1; // This matches the -skill parameter.
+	if (ap_settings.override_monster_rando)
+		json_override["monster_rando"] = ap_settings.monster_rando;
+	if (ap_settings.override_item_rando)
+		json_override["item_rando"] = ap_settings.item_rando;
+	if (ap_settings.override_music_rando)
+		json_override["music_rando"] = ap_settings.music_rando;
+	if (ap_settings.override_flip_levels)
+		json_override["flip_levels"] = ap_settings.flip_levels;
+	if (ap_settings.override_reset_level_on_death)
+		json_override["reset_level_on_death"] = ap_settings.reset_level_on_death;
+	if (ap_settings.force_deathlink_off)
+		json_override["no_deathlink"] = 1;
+	json_launchdata["overrides"] = json_override;
+
+	if (ap_game_mode == GAMEMODE_ONLINE)
+	{
 		json_launchdata["game"] = ap_settings.game;
 		json_launchdata["address"] = ap_settings.ip;
 		json_launchdata["slot_name"] = ap_settings.player_name;
 		json_launchdata["server_pass"] = ap_settings.passwd;
-		if (ap_settings.extra_args)
-			json_launchdata["extra_args"] = ap_settings.extra_args;
-
-		Json::Value json_override(Json::objectValue);
-		if (ap_settings.override_skill)
-			json_override["skill"] = ap_settings.skill + 1; // This matches the -skill parameter.
-		if (ap_settings.override_monster_rando)
-			json_override["monster_rando"] = ap_settings.monster_rando;
-		if (ap_settings.override_item_rando)
-			json_override["item_rando"] = ap_settings.item_rando;
-		if (ap_settings.override_music_rando)
-			json_override["music_rando"] = ap_settings.music_rando;
-		if (ap_settings.override_flip_levels)
-			json_override["flip_levels"] = ap_settings.flip_levels;
-		if (ap_settings.override_reset_level_on_death)
-			json_override["reset_level_on_death"] = ap_settings.reset_level_on_death;
-		if (ap_settings.force_deathlink_off)
-			json_override["no_deathlink"] = 1;
-		json_launchdata["overrides"] = json_override;
-
-		json["launcher_data"] = json_launchdata;
 	}
+
+	json["launcher_data"] = json_launchdata;
 
 	// Player state
 	Json::Value json_player;
@@ -1436,15 +1597,25 @@ void save_state()
 		json["enabled_episodes"][i] = ap_state.episodes[i] ? true : false;
 	json["map"] = ap_state.map;
 
-	// Progression items (So we don't scout everytime we connect)
-	for (auto loc_id : ap_progressive_locations)
-	{
-		json["progressive_locations"].append(loc_id);
-	}
-
 	json["victory"] = ap_state.victory;
 
 	json["version"] = APDOOM_VERSION_FULL_TEXT;
+
+	// Gamemode-dependent fields
+	if (ap_game_mode == GAMEMODE_ONLINE)
+	{
+		// Progression items (So we don't scout everytime we connect)
+		for (auto loc_id : ap_progressive_locations)
+		{
+			json["progressive_locations"].append(loc_id);
+		}
+	}
+	else if (ap_game_mode == GAMEMODE_OFFLINE)
+	{ 
+		// Location data is always loaded from the seed file so we don't save it here.
+		json["energy_link"] = ap_energylink_simget();
+	}
+
 
 	std::ofstream f(ap_save_path / "apstate.json");
 	if (!f.is_open())
@@ -1709,7 +1880,7 @@ const char* apdoom_get_save_dir()
 
 void apdoom_remove_save_dir(void)
 {
-	if (!ap_practice_mode || ap_seed_string.substr(0, 8) != "practmp_")
+	if (ap_game_mode != GAMEMODE_PRACTICE || ap_seed_string.substr(0, 8) != "practmp_")
 		return; // Don't attempt to remove anything that isn't a practice save
 	// We don't support redirecting temp saves, so this shouldn't be able to do anything nasty.
 	std::filesystem::remove_all(ap_save_path);
@@ -1734,50 +1905,70 @@ void apdoom_check_location(ap_level_index_t idx, int index)
 	if (suppressed_locations.count(id))
 		return;
 
-	if (ap_practice_mode)
+	switch (ap_game_mode)
 	{
-		int item_id;
-
-		f_locrecv(id);
-
-		// Get the item that's supposed to be in that location.
-		ap_level_info_t* level_info = ap_get_level_info(idx);
-		if (index == -1) // Complete location for level
-			item_id = 99999;
-		else
-			item_id = level_info->thing_infos[index].doom_type;
-
-		// If it exists in the item table already, great.
-		// If not, append the episode and map numbers and try again.
-		const auto& item_type_table = get_item_type_table();
-		if (!item_type_table.count(item_id))
+		case GAMEMODE_ONLINE:
 		{
-			item_id += (idx.ep + 1) * 10'000'000;
-			item_id += (idx.map + 1) * 100'000;
+			if (index >= 0)
+			{
+				if (ap_is_location_checked(idx, index))
+				{
+					printf("APDOOM: Location already checked\n");
+				}
+				else
+				{
+					// No operation -- we wait until AP tells us
+					// (see f_locrecv())
+				}
+			}
+			AP_SendItem(id);
 		}
+		break;
 
-		// Send the item to ourselves as if we were playing.
-		if (item_type_table.count(item_id))
+		case GAMEMODE_OFFLINE:
 		{
-			ap_fake_item_msg(item_id, ap_settings.player_name);
+			f_locrecv(id);
+
+			if (!offline_location_info.count(id))
+				return; // No item placed there
+
+			int64_t item_id = offline_location_info[id];
+			ap_fake_item_msg(item_id);
 			f_itemrecv(item_id, true);
 		}
-		return;
-	}
+		break;
 
-	if (index >= 0)
-	{
-		if (ap_is_location_checked(idx, index))
+		default: // GAMEMODE_PRACTICE, GAMEMODE_DISABLED
 		{
-			printf("APDOOM: Location already checked\n");
+			int64_t item_id;
+
+			f_locrecv(id);
+
+			// Get the item that's supposed to be in that location.
+			ap_level_info_t* level_info = ap_get_level_info(idx);
+			if (index == -1) // Complete location for level
+				item_id = 99999;
+			else
+				item_id = level_info->thing_infos[index].doom_type;
+
+			// If it exists in the item table already, great.
+			// If not, append the episode and map numbers and try again.
+			const auto& item_type_table = get_item_type_table();
+			if (!item_type_table.count(item_id))
+			{
+				item_id += (idx.ep + 1) * 10'000'000;
+				item_id += (idx.map + 1) * 100'000;
+			}
+
+			// Send the item to ourselves as if we were playing.
+			if (item_type_table.count(item_id))
+			{
+				ap_fake_item_msg(item_id);
+				f_itemrecv(item_id, true);
+			}
 		}
-		else
-		{
-			// No operation -- we wait until AP tells us
-			// (see f_locrecv())
-		}
+		break;
 	}
-	AP_SendItem(id);
 }
 
 
@@ -1803,7 +1994,8 @@ void apdoom_complete_level(ap_level_index_t idx)
 {
 	//if (ap_state.level_states[ep - 1][map - 1].completed) return; // Already completed
     ap_get_level_state(idx)->completed = 1;
-	apdoom_check_location(idx, -1); // -1 is complete location
+    if (ap_game_mode != GAMEMODE_DISABLED)
+		apdoom_check_location(idx, -1); // -1 is complete location
 }
 
 
@@ -1854,7 +2046,8 @@ void apdoom_check_victory()
 	if (ap_state.victory)
 	{
 		// Silently resend victory state, just in case connection got dropped as we actually won
-		AP_StoryComplete();
+		if (ap_game_mode == GAMEMODE_ONLINE)
+			AP_StoryComplete();
 		return;
 	}
 
@@ -1905,17 +2098,18 @@ void apdoom_check_victory()
 
 	ap_state.victory = 1;
 
-	AP_StoryComplete();
+	if (ap_game_mode == GAMEMODE_ONLINE)
+		AP_StoryComplete();
 	ap_settings.victory_callback();
 }
 
 
 void apdoom_send_message(const char* msg)
 {
-	if (ap_practice_mode)
+	if (ap_game_mode != GAMEMODE_ONLINE)
 	{
 		// Fake "send" the message
-		std::string colored_msg = "~2" + std::string(ap_settings.player_name) + ": " + msg;
+		std::string colored_msg = "~2" + std::string(ap_player_name) + ": " + msg;
 		ap_settings.message_callback(colored_msg.c_str(), ap_messagefilter_t::MSGFILTER_PLAYERCHAT);
 		return;
 	}
@@ -2134,7 +2328,7 @@ void apdoom_update()
 // Remote data per slot
 void ap_remote_set(const char *key, int per_slot, int value)
 {
-	if (ap_practice_mode)
+	if (ap_game_mode != GAMEMODE_ONLINE)
 		return;
 
 	AP_SetServerDataRequest rq;
@@ -2156,11 +2350,17 @@ static void ap_fake_item_msg(int item_id, const char *sender)
 	if (it == item_type_table.end())
 		return;
 
+	if (!sender)
+		sender = ap_player_name.c_str();
+
 	std::string msg = std::string("Received ") + it->second.name + " from " + sender;
 	printf("APDOOM: %s\n", msg.c_str());
 
 	std::string colored_msg = std::string("~2Received ~9") + it->second.name + "~2 from ~4" + sender;
-	ap_settings.message_callback(colored_msg.c_str(), ap_messagefilter_t::MSGFILTER_NONE);
+	if (ap_initialized)
+		ap_settings.message_callback(colored_msg.c_str(), ap_messagefilter_t::MSGFILTER_NONE);
+	else
+		ap_cached_messages.push_back({colored_msg, ap_messagefilter_t::MSGFILTER_NONE});
 }
 
 // ----------------------------------------------------------------------------
@@ -2278,9 +2478,11 @@ void APDOOM_ObitTags_Add(const char *fmt, ...)
 
 const char *APDOOM_SendDeath()
 {
+	// Always show obituary messages in debug mode, to debug obit tags.
+	// Also always show obituary messages if the user requested it.
 	if (!ap_debug_mode && !ap_settings.always_show_obituaries)
 	{
-		if (ap_practice_mode || !AP_DeathLinkEnabled())
+		if (ap_game_mode != GAMEMODE_ONLINE || !AP_DeathLinkEnabled())
 			return NULL;
 	}
 
@@ -2315,11 +2517,17 @@ const char *APDOOM_SendDeath()
     constexpr std::string_view pname_you{"%YOU%"};
     size_t pname_marker = deathlink_sent_msg.find(pname_you);
     if (pname_marker != std::string::npos)
-        deathlink_sent_msg.replace(pname_marker, pname_you.size(), ap_settings.player_name);
+        deathlink_sent_msg.replace(pname_marker, pname_you.size(), ap_player_name);
 
-    if (!ap_practice_mode)
+    if (ap_game_mode == GAMEMODE_ONLINE && AP_DeathLinkEnabled())
+    {
 		AP_DeathLinkSend(deathlink_sent_msg);
-	printf("APDOOM: Sent death: %s\n", deathlink_sent_msg.c_str());
+		printf("APDOOM: Sent death: %s\n", deathlink_sent_msg.c_str());
+    }
+    else
+    {
+		printf("APDOOM: Player died: %s\n", deathlink_sent_msg.c_str());    	
+    }
 
 	// Colorize before sending C-side.
 	deathlink_sent_msg = "~5" + deathlink_sent_msg;
@@ -2553,7 +2761,11 @@ void f_energylink(std::string json_blob)
 		custom_pool = json.asString();
 	}
 
-	if (energylink_enabled)
+	if (energylink_enabled && ap_game_mode != GAMEMODE_ONLINE)
+	{
+		printf("APDOOM: EnergyLink simulation initialized.\n");
+	}
+	else if (energylink_enabled)
 	{
 		energylink_pool = "EnergyLink" + std::to_string(AP_GetPlayerTeam());
 		if (!custom_pool.empty())
@@ -2578,14 +2790,20 @@ void f_energylink(std::string json_blob)
 	}
 }
 
-static void ap_energylink_simulate(void)
+static int64_t ap_energylink_simget(void)
 {
-	// Enables EnergyLink when offline; we handle the calculations ourselves
-	if (ap_practice_mode)
-	{
-		energylink_enabled = true;
-		energylink_available = 10000 * AP_ENERGYLINK_RATIO;
-	}
+	return (ap_game_mode != GAMEMODE_ONLINE) ? energylink_available : 0;
+}
+
+static void ap_energylink_simset(int64_t value)
+{
+	if (ap_game_mode == GAMEMODE_ONLINE)
+		return;
+	energylink_available = value;
+	if (energylink_available < 0)
+		energylink_available = 0;
+	else if (energylink_available > AP_ENERGYLINK_MAX)
+		energylink_available = AP_ENERGYLINK_MAX;
 }
 
 static void ap_energylink_pool_update(void)
@@ -2598,7 +2816,7 @@ static void ap_energylink_pool_update(void)
 	if (!energylink_unsent_adds && !energylink_unsent_takes)
 		return;
 
-	if (ap_practice_mode)
+	if (ap_game_mode != GAMEMODE_ONLINE)
 	{
 		// We're offline, don't send anything to the server. Do the adjustments ourselves.
 		energylink_available += energylink_unsent_adds;

@@ -3061,7 +3061,7 @@ G_InitNew
     ap_state.map = idx.map + 1;
 
     // [AP] Override skill if not doing something like playing a demo
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         skill = (skill_t)ap_state.difficulty;
 
     const char *skytexturename;
@@ -3552,7 +3552,7 @@ void G_BeginRecording (void)
 void G_DeferedPlayDemo(const char *name)
 { 
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     defdemoname = name; 
@@ -3764,7 +3764,7 @@ void G_DoPlayDemo (void)
 void G_TimeDemo (char* name) 
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     //!
