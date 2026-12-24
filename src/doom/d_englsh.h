@@ -818,6 +818,20 @@
 "to find more when the demons hide\n"\
 "like cowards when they see you."
 
+// [AP] Backup text for no defined finale
+#define BACKUPTEXT \
+"YOU DID IT!\n"\
+"\n"\
+"BY TURNING THE EVIL OF THE HORRORS OF RNG IN\n"\
+"UPON ITSELF, YOU HAVE DESTROYED THE LOGIC\n"\
+"OF THE MULTIWORLD.\n"\
+"THEIR DREADFUL CHECKS HAVE BEEN FOUND ONCE\n"\
+"MORE!\n"\
+"NOW YOU CAN RETIRE TO A LIFETIME OF\n"\
+"FRIVOLITY.\n"\
+"\n"\
+"CONGRATULATIONS!"
+
 //
 // Character cast strings F_FINALE.C
 //

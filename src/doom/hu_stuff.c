@@ -1078,7 +1078,7 @@ void HU_Drawer(void)
 void HU_Erase(void)
 {
 #if 1
-    if (!automapactive)
+    if (!(automapactive && !crispy->automapoverlay))
         R_DrawViewBorder(); // [AP] indiscriminate erase everything
 #else
     HUlib_eraseSText(&w_message);

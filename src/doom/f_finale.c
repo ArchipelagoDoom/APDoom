@@ -114,7 +114,6 @@ static textscreen_t textscreens[] =
 const char *finaletext;
 const char *finaleflat;
 static char *finaletext_rw;
-static int map_idx;
 
 void	F_StartCast (void);
 void	F_CastTicker (void);
@@ -129,11 +128,15 @@ extern void A_RandomJump(void *, void *, void *);
 void F_StartFinale (void)
 {
     size_t i;
+    // [AP] We want to modify what intermission screen gets shown
+    int finale_ep = gameepisode;
+    int finale_map = gamemap;
 
     gameaction = ga_nothing;
     gamestate = GS_FINALE;
     viewactive = false;
     automapactive = false;
+    finaletext = NULL; // [AP]
 
     if (logical_gamemission == doom)
     {
@@ -146,8 +149,29 @@ void F_StartFinale (void)
 
     // Find the right screen and set the text and background
 
-    map_idx = 8;
-    if (gamemode == commercial) map_idx = 32;
+    if (!ap_force_disable_behaviors)
+    {
+    	if (gamemode == commercial)
+    	{
+    		finale_ep = 1;
+    		finale_map = -1;
+
+			// If MAP30 is enabled, show its finale screen.
+			for (ap_level_index_t *idx = ap_get_available_levels(); idx->ep != -1; ++idx)
+			{
+				if (ap_index_to_map(*idx) == 30)
+				{
+					finale_map = 30;
+					break;
+				}
+			}
+    	}
+    	else
+    	{
+			finale_ep = (ap_get_highest_episode() + 1);
+			finale_map = 8;
+    	}
+    }
 
     for (i=0; i<arrlen(textscreens); ++i)
     {
@@ -161,8 +185,8 @@ void F_StartFinale (void)
         }
 
         if (logical_gamemission == screen->mission
-         && (logical_gamemission != doom || (ap_get_highest_episode() + 1) == screen->episode)
-         && map_idx == screen->level)
+         && (logical_gamemission != doom || finale_ep == screen->episode)
+         && finale_map == screen->level)
         {
             finaletext = screen->text;
             finaleflat = screen->background;
@@ -173,6 +197,13 @@ void F_StartFinale (void)
     if (logical_gamemission == pack_master && D_CheckMasterlevelKex() && players[consoleplayer].didsecret)
     {
         finaletext = M2TEXT;
+    }
+
+    // [AP] No finale set? Use our fallback.
+    if (!finaletext)
+    {
+        finaletext = BACKUPTEXT;
+        finaleflat = "CEIL5_1";
     }
 
     // Do dehacked substitutions of strings
@@ -244,18 +275,20 @@ void F_Ticker (void)
 				
       if (i < MAXPLAYERS)
       {	
-	if (gamemission == pack_nerve && map_idx == 8)
+	if (!ap_force_disable_behaviors) // [AP] back to level select
+	  gameaction = ga_levelselect;
+	else
+	if (gamemission == pack_nerve && gamemap == 8)
 	  F_StartCast ();
 	else
     // [crispy] kex lvl 20 (checked in G_WorldDone), psn/unity lvl 20 or 21
-	if (gamemission == pack_master && (map_idx == 20 || map_idx == 21))
+	if (gamemission == pack_master && (gamemap == 20 || gamemap == 21))
 	  F_StartCast ();
 	else
-	if (map_idx == 30)
+	if (gamemap == 30)
 	  F_StartCast ();
 	else
-	  // [AP] back to level select
-	  gameaction = ga_levelselect;
+	  gameaction = ga_worlddone;
       }
     }
     

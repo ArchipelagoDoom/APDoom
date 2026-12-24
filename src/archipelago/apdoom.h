@@ -406,6 +406,7 @@ typedef enum
     TWEAK_META_SKY_TEXTURE,
 
     TWEAK_TYPE_MASK = 0xF0,
+    TWEAK_END = 0x100, // Used as a sentinel
 } allowed_tweaks_t;
 
 typedef struct
