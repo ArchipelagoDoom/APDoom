@@ -2208,6 +2208,8 @@ void set_ap_player_states()
 
 boolean secretexit;
 
+static int skipping_intermission; // [AP] Don't draw intermission screens in demos.
+
 void G_ExitLevel(void)
 {
     // [AP] forcibly un-chicken everyone
@@ -2307,9 +2309,7 @@ static void G_WriteLevelStat(void)
 void G_DoCompleted(void)
 {
     int i;
-#if 0 // [AP] no secret exits, means no tracking the return levels
     static int afterSecret[5] = { 7, 5, 5, 5, 4 };
-#endif
 
     // [AP]
     cache_ap_player_state();
@@ -2338,7 +2338,14 @@ void G_DoCompleted(void)
         }
     }
 
-#if 0 // [AP] No intermission for AP
+    if (!ap_force_disable_behaviors)
+    {
+        // [AP] Ignore intermission stuff. Ready the level select and check for victory.
+        ShowLevelSelect();
+        apdoom_check_victory();
+        return;
+    }
+
     prevmap = gamemap;
     if (secretexit == true)
     {
@@ -2361,15 +2368,18 @@ void G_DoCompleted(void)
     // [crispy] total time for all completed levels (only count seconds)
     totalleveltimes += (leveltime - leveltime % TICRATE);
 
+    if (demoplayback)
+    {
+        // [AP] See in_lude.c for the intermission stats print code
+        // [AP] Skip actually drawing intermission content
+        skipping_intermission = (singletics ? 0 : 1) | (nodrawers ? 0 : 2); 
+        nodrawers = singletics = true;
+    }
+    else // [AP] If not playing a demo, then quit now (testcontrols)
+        I_Quit();
+
     gamestate = GS_INTERMISSION;
     IN_Start();
-#endif
-
-    // [AP] Ignore most we did above.
-    ShowLevelSelect();
-
-    // [AP] Check for victory
-    apdoom_check_victory();
 }
 
 //============================================================================
@@ -2397,6 +2407,11 @@ void G_WorldDone(void)
 
 void G_DoWorldDone(void)
 {
+    // [AP] Intermission's over now.
+    // Unset nodraw / singletics if they weren't already set elsewhere.
+    nodrawers = !(skipping_intermission & 2);
+    singletics = !(skipping_intermission & 1);
+
     gamestate = GS_LEVEL;
     G_DoLoadLevel();
     gameaction = ga_nothing;
@@ -3016,6 +3031,8 @@ void G_TimeDemo(char *name)
     skill_t skill;
     int episode, map, i;
 
+    nodrawers = M_CheckParm ("-nodraw");
+
     demobuffer = demo_p = W_CacheLumpName(name, PU_STATIC);
     skill = *demo_p++;
     episode = *demo_p++;
@@ -3273,6 +3290,11 @@ void G_DoSaveGame(void)
     
     cache_ap_player_state();
 
+    if (ap_force_disable_behaviors)
+    {
+        gameaction = ga_nothing;
+        return; // [AP] Don't attempt to create periodic game saves during demos.
+    }
     snprintf(filename, 260, "%s/save_E%iM%i.dsg", apdoom_get_save_dir(), gameepisode, gamemap);
 
     description = savedescription;

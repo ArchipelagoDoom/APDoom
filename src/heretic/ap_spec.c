@@ -30,7 +30,8 @@
 
 void tick_sticky_msgs(void)
 {
-    HU_TickAPMessages();
+    if (!nodrawers)
+        HU_TickAPMessages();
 }
 
 // ============================================================================
