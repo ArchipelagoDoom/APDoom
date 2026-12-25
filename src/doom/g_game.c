@@ -1840,9 +1840,9 @@ void G_PlayerFinishLevel (int player)
 	 
     p = &players[player]; 
 	 
-#if 0 // [AP] Don't take powers (invuln, etc) away on level completion
-    memset (p->powers, 0, sizeof (p->powers)); 
-#endif
+    // [AP] Don't take powers (invuln, etc) away on level completion
+    if (ap_force_disable_behaviors)
+        memset (p->powers, 0, sizeof (p->powers)); 
     memset (p->cards, 0, sizeof (p->cards)); 
     memset (p->tryopen, 0, sizeof (p->tryopen)); // [crispy] blinking key or skull in the status bar
     p->mo->flags &= ~MF_SHADOW;		// cancel invisibility 
@@ -2246,7 +2246,7 @@ void G_SecretExitLevel (void)
 	secretexit = true; 
     G_ClearSavename();
     // [AP] by default, secret exit isn't allowed
-    gameaction = (apmeta.secretexit ? ga_completed : ga_levelselect);
+    gameaction = (ap_force_disable_behaviors || apmeta.secretexit ? ga_completed : ga_levelselect);
 } 
 
 // [crispy] format time for level statistics

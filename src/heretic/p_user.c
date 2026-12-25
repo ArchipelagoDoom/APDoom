@@ -954,7 +954,7 @@ void P_PlayerUseArtifact(player_t * player, artitype_t arti)
         {                       // Found match - try to use
             if (P_UseArtifact(player, arti))
             {                   // Artifact was used - remove it from inventory
-                if (arti != arti_fly)
+                if (ap_force_disable_behaviors || arti != arti_fly)
                     P_PlayerRemoveArtifact(player, i);
                 if (player == &players[consoleplayer])
                 {
@@ -1077,7 +1077,8 @@ boolean P_UseArtifact(player_t * player, artitype_t arti)
             {
                 return (false);
             }
-            wings_timeout = TICRATE * 60 * 2; // 2mins cooldown
+            if (!ap_force_disable_behaviors)
+                wings_timeout = TICRATE * 60 * 2; // 2mins cooldown
             break;
         case arti_teleport:
             P_ArtiTele(player);

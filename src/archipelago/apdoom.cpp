@@ -1810,7 +1810,8 @@ void apdoom_complete_level(ap_level_index_t idx)
 {
 	//if (ap_state.level_states[ep - 1][map - 1].completed) return; // Already completed
     ap_get_level_state(idx)->completed = 1;
-	apdoom_check_location(idx, -1); // -1 is complete location
+    if (!ap_force_disable_behaviors)
+		apdoom_check_location(idx, -1); // -1 is complete location
 }
 
 

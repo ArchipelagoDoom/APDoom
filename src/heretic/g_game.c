@@ -1765,7 +1765,6 @@ void G_InitPlayer(int player)
 void G_PlayerFinishLevel(int player)
 {
     player_t *p;
-    //int i; // [AP] no longer needed
 
 /*      // BIG HACK
 	inv_ptr = 0;
@@ -1773,27 +1772,30 @@ void G_PlayerFinishLevel(int player)
 */
     // END HACK
     p = &players[player];
-#if 0 // [AP] Don't clamp inventory between levels
-    for (i = 0; i < p->inventorySlotNum; i++)
-    {
-        p->inventory[i].count = 1;
-    }
-    p->artifactCount = p->inventorySlotNum;
-#endif
 
-#if 0 // [AP] What's that for? To get rid of wings? This screws up our wing timer :)
-    if (!deathmatch)
+    // [AP] Inventory hacks which we ignore in AP mode
+    if (ap_force_disable_behaviors)
     {
-        for (i = 0; i < 16; i++)
+        int i;
+
+        for (i = 0; i < p->inventorySlotNum; i++)
         {
-            P_PlayerUseArtifact(p, arti_fly);
+            p->inventory[i].count = 1;
         }
-    }
-#endif
+        p->artifactCount = p->inventorySlotNum;
 
-#if 0 // [AP] Don't take powers (invuln, etc) away on level completion
-    memset(p->powers, 0, sizeof(p->powers));
-#endif
+        if (!deathmatch)
+        {
+            for (i = 0; i < 16; i++)
+            {
+                P_PlayerUseArtifact(p, arti_fly);
+            }
+        }
+
+        // [AP] Don't take powers (invuln, etc) away on level completion
+        memset(p->powers, 0, sizeof(p->powers));
+    }
+
     memset(p->keys, 0, sizeof(p->keys));
     playerkeys = 0;
 //      memset(p->inventory, 0, sizeof(p->inventory));
@@ -2230,7 +2232,7 @@ void G_SecretExitLevel(void)
 
     secretexit = true;
     // [AP] by default, secret exit isn't allowed
-    gameaction = (apmeta.secretexit ? ga_completed : ga_levelselect);
+    gameaction = (ap_force_disable_behaviors || apmeta.secretexit ? ga_completed : ga_levelselect);
 }
 
 // [crispy] format time for level statistics
