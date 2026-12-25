@@ -2592,7 +2592,9 @@ const ap_savesettings_t *APDOOM_FindSaves(int *save_count)
 					Json::Value json;
 					f >> json;
 
-					if (json["launcher_data"].isObject())
+					if (json.get("_game_mode", GAMEMODE_ONLINE) != GAMEMODE_ONLINE)
+						insert = false; // Wrong game mode
+					else if (json["launcher_data"].isObject())
 					{
 						tmp_savedata.victory = json["victory"].asBool();
 
