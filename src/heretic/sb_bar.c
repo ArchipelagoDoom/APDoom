@@ -500,6 +500,25 @@ static void DrSmallNumber(int val, int x, int y)
     }
 }
 
+// [AP] Always-draw version of the above (draws 1 and 0)
+static void DrSmallNumberAlways(int val, int x, int y)
+{
+    patch_t *patch;
+
+    if (val < 0)
+    {
+        return;
+    }
+
+    do
+    {
+        patch = PatchSmNumbers[val % 10];
+        V_DrawSBPatch(x + 4, y, patch);
+        val /= 10;
+        x -= 4;
+    } while (val);
+}
+
 //---------------------------------------------------------------------------
 //
 // PROC ShadeLine
@@ -1004,10 +1023,13 @@ void DrawMainBar(void)
         V_DrawPatch(180, 161, PatchBLACKSQ);
         if (CPlayer->readyArtifact > 0)
         {
+            // [AP] Wings on cooldown
             if (CPlayer->readyArtifact == arti_fly && wings_timeout > 0)
             {
                 V_DrawPatch(179, 160, W_CacheLumpName("ARTISOFF", PU_CACHE));
-                DrSmallNumber(wings_timeout / TICRATE + 1, 201, 182);
+                dp_translation = cr[CR_CYAN];
+                DrSmallNumberAlways(wings_timeout / TICRATE + 1, 201, 182);
+                dp_translation = NULL;
             }
             else
             {
@@ -1090,7 +1112,7 @@ void DrawMainBar(void)
 
             // [AP] draw maximum ammo, for quality of life with non-default max ammos
             V_DrawSBPatch(120, 182, W_CacheLumpName("STYSLASH", PU_CACHE));
-            DrSmallNumber(CPlayer->maxammo[wpnlev1info[CPlayer->readyweapon].ammo], 130, 182);
+            DrSmallNumberAlways(CPlayer->maxammo[wpnlev1info[CPlayer->readyweapon].ammo], 130, 182);
         }
         oldammo = temp;
         oldweapon = CPlayer->readyweapon;
@@ -1130,10 +1152,13 @@ void DrawInventoryBar(void)
         {
             patch = DEH_String(patcharti[CPlayer->inventory[x + i].type]);
 
+            // [AP] Wings on cooldown
             if (CPlayer->inventory[x + i].type == arti_fly && wings_timeout > 0)
             {
                 V_DrawPatch(50 + i * 31, 160, W_CacheLumpName("ARTISOFF", PU_CACHE));
-                DrSmallNumber(wings_timeout / TICRATE + 1, 69 + i * 31, 182);
+                dp_translation = cr[CR_CYAN];
+                DrSmallNumberAlways(wings_timeout / TICRATE + 1, 69 + i * 31, 182);
+                dp_translation = NULL;
             }
             else
             {
@@ -1217,6 +1242,14 @@ void DrawFullScreenStuff(void)
                 V_DrawSBPatch(243 + sboffset, 171, W_CacheLumpNum(temp, PU_CACHE));
                 ArtifactFlash--;
             }
+            // [AP] Wings on cooldown
+            else if (CPlayer->readyArtifact == arti_fly && wings_timeout > 0)
+            {
+                V_DrawSBPatch(240 + sboffset, 170, W_CacheLumpName("ARTISOFF", PU_CACHE));
+                dp_translation = cr[CR_CYAN];
+                DrSmallNumberAlways(wings_timeout / TICRATE + 1, 262 + sboffset, 192);
+                dp_translation = NULL;
+            }
             else if (CPlayer->readyArtifact > 0)
             {
                 patch = DEH_String(patcharti[CPlayer->readyArtifact]);
@@ -1237,11 +1270,22 @@ void DrawFullScreenStuff(void)
                 if (CPlayer->inventorySlotNum > x + i
                     && CPlayer->inventory[x + i].type != arti_none)
                 {
-                    patch = DEH_String(patcharti[CPlayer->inventory[x + i].type]);
-                    V_DrawSBPatch(50 + i * 31, 168,
-                                W_CacheLumpName(patch, PU_CACHE));
-                    DrSmallNumber(CPlayer->inventory[x + i].count, 69 + i * 31,
-                                  190);
+                    // [AP] Wings on cooldown
+                    if (CPlayer->inventory[x + i].type == arti_fly && wings_timeout > 0)
+                    {
+                        V_DrawSBPatch(50 + i * 31, 168, W_CacheLumpName("ARTISOFF", PU_CACHE));
+                        dp_translation = cr[CR_CYAN];
+                        DrSmallNumberAlways(wings_timeout / TICRATE + 1, 69 + i * 31, 190);
+                        dp_translation = NULL;
+                    }
+                    else
+                    {
+                        patch = DEH_String(patcharti[CPlayer->inventory[x + i].type]);
+                        V_DrawSBPatch(50 + i * 31, 168,
+                                    W_CacheLumpName(patch, PU_CACHE));
+                        DrSmallNumber(CPlayer->inventory[x + i].count, 69 + i * 31,
+                                      190);
+                    }
                 }
             }
             V_DrawSBPatch(50 + curpos * 31, 197, PatchSELECTBOX);
@@ -1274,7 +1318,7 @@ void DrawFullScreenStuff(void)
 
             // [AP] draw maximum ammo, for quality of life with non-default max ammos
             V_DrawSBPatch(64 - sboffset, 192, W_CacheLumpName("STYSLASH", PU_CACHE));
-            DrSmallNumber(CPlayer->maxammo[wpnlev1info[CPlayer->readyweapon].ammo], 74 - sboffset, 192);
+            DrSmallNumberAlways(CPlayer->maxammo[wpnlev1info[CPlayer->readyweapon].ammo], 74 - sboffset, 192);
         }
         // Keys
         if (CPlayer->keys[key_yellow])
@@ -1315,10 +1359,22 @@ void DrawFullScreenStuff(void)
     {
         if (CPlayer->readyArtifact > 0)
         {
-            patch = DEH_String(patcharti[CPlayer->readyArtifact]);
             V_DrawAltTLPatch(286 + sboffset, 170, W_CacheLumpName(DEH_String("ARTIBOX"), PU_CACHE));
-            V_DrawPatch(286 + sboffset, 170, W_CacheLumpName(patch, PU_CACHE));
-            DrSmallNumber(CPlayer->inventory[inv_ptr].count, 307 + sboffset, 192);
+
+            // [AP] Wings on cooldown
+            if (CPlayer->readyArtifact == arti_fly && wings_timeout > 0)
+            {
+                V_DrawPatch(286 + sboffset, 170, W_CacheLumpName("ARTISOFF", PU_CACHE));
+                dp_translation = cr[CR_CYAN];
+                DrSmallNumberAlways(wings_timeout / TICRATE + 1, 307 + sboffset, 192);
+                dp_translation = NULL;
+            }
+            else
+            {
+                patch = DEH_String(patcharti[CPlayer->readyArtifact]);
+                V_DrawPatch(286 + sboffset, 170, W_CacheLumpName(patch, PU_CACHE));
+                DrSmallNumber(CPlayer->inventory[inv_ptr].count, 307 + sboffset, 192);
+            }
         }
     }
     else
@@ -1331,11 +1387,22 @@ void DrawFullScreenStuff(void)
             if (CPlayer->inventorySlotNum > x + i
                 && CPlayer->inventory[x + i].type != arti_none)
             {
-                patch = DEH_String(patcharti[CPlayer->inventory[x + i].type]);
-                V_DrawPatch(50 + i * 31, 168,
-                            W_CacheLumpName(patch, PU_CACHE));
-                DrSmallNumber(CPlayer->inventory[x + i].count, 69 + i * 31,
-                              190);
+                // [AP] Wings on cooldown
+                if (CPlayer->inventory[x + i].type == arti_fly && wings_timeout > 0)
+                {
+                    V_DrawPatch(50 + i * 31, 168, W_CacheLumpName("ARTISOFF", PU_CACHE));
+                    dp_translation = cr[CR_CYAN];
+                    DrSmallNumberAlways(wings_timeout / TICRATE + 1, 69 + i * 31, 190);
+                    dp_translation = NULL;
+                }
+                else
+                {
+                    patch = DEH_String(patcharti[CPlayer->inventory[x + i].type]);
+                    V_DrawPatch(50 + i * 31, 168,
+                                W_CacheLumpName(patch, PU_CACHE));
+                    DrSmallNumber(CPlayer->inventory[x + i].count, 69 + i * 31,
+                                  190);
+                }
             }
         }
         V_DrawPatch(50 + curpos * 31, 197, PatchSELECTBOX);

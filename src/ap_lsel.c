@@ -31,9 +31,6 @@ int selected_ep = -1;
 
 void LS_Start(void)
 {
-	if (M_CheckParm("-testcontrols"))
-		I_Quit();
-
     if (!selected_level)
         selected_level = calloc(ap_episode_count, sizeof(int));
 

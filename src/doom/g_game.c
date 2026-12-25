@@ -1840,9 +1840,9 @@ void G_PlayerFinishLevel (int player)
 	 
     p = &players[player]; 
 	 
-#if 0 // [AP] Don't take powers (invuln, etc) away on level completion
-    memset (p->powers, 0, sizeof (p->powers)); 
-#endif
+    // [AP] Don't take powers (invuln, etc) away on level completion
+    if (APDOOM_VanillaBehavior())
+        memset (p->powers, 0, sizeof (p->powers)); 
     memset (p->cards, 0, sizeof (p->cards)); 
     memset (p->tryopen, 0, sizeof (p->tryopen)); // [crispy] blinking key or skull in the status bar
     p->mo->flags &= ~MF_SHADOW;		// cancel invisibility 
@@ -2183,7 +2183,6 @@ void G_LevelSelect(void)
 }
  
 
-#if 0 // Par times are never referenced
 // DOOM Par Times
 static const int pars[7][10] =
 { 
@@ -2219,7 +2218,8 @@ static const int npars[9] =
 {
     75,105,120,105,210,105,165,105,135
 };
-#endif
+
+static int skipping_intermission; // [AP] Don't draw intermission screens in demos.
 
 //
 // G_DoCompleted 
@@ -2246,7 +2246,7 @@ void G_SecretExitLevel (void)
 	secretexit = true; 
     G_ClearSavename();
     // [AP] by default, secret exit isn't allowed
-    gameaction = (apmeta.secretexit ? ga_completed : ga_levelselect);
+    gameaction = (APDOOM_VanillaBehavior() || apmeta.secretexit ? ga_completed : ga_levelselect);
 } 
 
 // [crispy] format time for level statistics
@@ -2440,8 +2440,14 @@ void G_DoCompleted (void)
 //#endif
 */
     
-#if 0 // [AP] No intermission for AP
-	 
+    if (!APDOOM_VanillaBehavior())
+    {
+        // [AP] Ignore intermission stuff. Ready the level select and check for victory.
+        ShowLevelSelect();
+        apdoom_check_victory();
+        return;
+    }
+
     wminfo.didsecret = players[consoleplayer].didsecret; 
     wminfo.epsd = gameepisode -1; 
     wminfo.last = gamemap -1;
@@ -2624,20 +2630,48 @@ void G_DoCompleted (void)
     viewactive = false; 
     automapactive = false; 
 
+#if 0 // [AP] statdump nixed
     // [crispy] no statdump output for ExM8
     if (gamemode == commercial || gamemap != 8)
     {
     StatCopy(&wminfo);
     }
-
-    WI_Start (&wminfo); 
 #endif
 
-    // [AP] Ignore most we did above.
-    ShowLevelSelect();
+    if (demoplayback)
+    {
+        // [AP] Print intermission stats using the AP HUD
+        char stats[320];
+        const int leveltime_secs = leveltime / TICRATE;
+        const int totaltime_secs = wminfo.totaltimes / TICRATE;
+        const int div_maxkills = MAX(wminfo.maxkills, 1);
+        const int div_maxitems = MAX(wminfo.maxitems, 1);
+        const int div_maxsecret = MAX(wminfo.maxsecret, 1);
+        M_snprintf(stats, sizeof(stats),
+            "%sKills: %d/%d (%i%%)\n"
+            "%sItems: %d/%d (%i%%)\n"
+            "%sSecrets: %d/%d (%i%%)\n"
+            "%sTime: %d:%02d        Total: %d:%02d:%02d",
+            crstr[CR_NONE],
+            wminfo.plyr[0].skills, wminfo.maxkills, (wminfo.plyr[0].skills * 100) / div_maxkills,
+            crstr[CR_NONE],
+            wminfo.plyr[0].sitems, wminfo.maxitems, (wminfo.plyr[0].sitems * 100) / div_maxitems,
+            crstr[CR_NONE],
+            wminfo.plyr[0].ssecret, wminfo.maxsecret, (wminfo.plyr[0].ssecret * 100) / div_maxsecret,
+            crstr[CR_NONE],
+            leveltime_secs/60, leveltime_secs%60,
+            totaltime_secs/3600, (totaltime_secs/60)%60, totaltime_secs%60
+        );
+        HU_AddAPMessage(stats);
 
-    // [AP] Check for victory
-    apdoom_check_victory();
+        // [AP] Skip actually drawing intermission content
+        skipping_intermission = (singletics ? 0 : 1) | (nodrawers ? 0 : 2); 
+        nodrawers = singletics = true;
+    }
+    else // [AP] If not playing a demo, then quit now (testcontrols)
+        I_Quit();
+
+    WI_Start (&wminfo); 
 } 
 
 
@@ -2711,6 +2745,11 @@ void G_WorldDone (void)
  
 void G_DoWorldDone (void) 
 {        
+    // [AP] Intermission's over now.
+    // Unset nodraw / singletics if they weren't already set elsewhere.
+    nodrawers = !(skipping_intermission & 2);
+    singletics = !(skipping_intermission & 1);
+
     gamestate = GS_LEVEL; 
     gamemap = wminfo.next+1; 
     G_DoLoadLevel (); 
@@ -2883,22 +2922,26 @@ G_SaveGame
 
 void G_DoSaveGame (void) 
 { 
+    char filename[260];
+    char *savegame_file;
+    char *temp_savegame_file;
+    char *recovery_savegame_file;
+
     cache_ap_player_state();
 
-    char filename[260];
-
+    if (APDOOM_VanillaBehavior())
+    {
+        gameaction = ga_nothing;
+        return; // [AP] Don't attempt to create periodic game saves during demos.
+    }
     if (gamemode != commercial)
         snprintf(filename, 260, "%s/save_E%iM%i.dsg", apdoom_get_save_dir(), gameepisode, gamemap);
     else
         snprintf(filename, 260, "%s/save_MAP%02i.dsg", apdoom_get_save_dir(), gamemap);
 
-    char *savegame_file;
-    char *temp_savegame_file;
-    char *recovery_savegame_file;
-
     recovery_savegame_file = NULL;
     temp_savegame_file = P_TempSaveGameFile();
-    savegame_file = filename;//P_SaveGameFile(savegameslot);
+    savegame_file = filename; // P_SaveGameFile(savegameslot);
 
     // Open the savegame file for writing.  We write to a temporary file
     // and then rename it at the end if it was successfully written.

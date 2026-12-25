@@ -478,7 +478,8 @@ void D_DoomLoop(void)
             S_UpdateSounds(players[consoleplayer].mo);
             oldgametic = gametic;
         }
-        D_Display();
+        if (!nodrawers) // [AP] functional -nodraw
+            D_Display();
 
         // [crispy] post-rendering function pointer to apply config changes
         // that affect rendering and that are better applied after the current

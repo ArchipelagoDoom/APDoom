@@ -31,6 +31,9 @@
 #include "v_video.h"
 #include "am_map.h"
 
+#include "ap_msg.h" // [AP] stats print
+#include "m_misc.h" // [AP] M_snprintf
+#include "v_trans.h" // [AP] CR_*
 
 typedef enum
 {
@@ -324,6 +327,33 @@ void IN_InitStats(void)
         {                       // don't do the slaughter stuff if everyone is equal
             slaughterboy = 0;
         }
+    }
+
+    // [AP] Print intermission stats using the AP HUD
+    if (demoplayback)
+    {
+        char stats[320];
+        const int leveltime_secs = leveltime / 35;
+        const int totaltime_secs = totalleveltimes / 35;
+        const int div_maxkills = MAX(totalkills, 1);
+        const int div_maxitems = MAX(totalitems, 1);
+        const int div_maxsecret = MAX(totalsecret, 1);
+        M_snprintf(stats, sizeof(stats),
+            "%sKills: %d/%d (%i%%)\n"
+            "%sItems: %d/%d (%i%%)\n"
+            "%sSecrets: %d/%d (%i%%)\n"
+            "%sTime: %d:%02d        Total: %d:%02d:%02d",
+            crstr[CR_NONE],
+            players[0].killcount, totalkills, (players[0].killcount * 100) / div_maxkills,
+            crstr[CR_NONE],
+            players[0].itemcount, totalitems, (players[0].itemcount * 100) / div_maxitems,
+            crstr[CR_NONE],
+            players[0].secretcount, totalsecret, (players[0].secretcount * 100) / div_maxsecret,
+            crstr[CR_NONE],
+            leveltime_secs/60, leveltime_secs%60,
+            totaltime_secs/3600, (totaltime_secs/60)%60, totaltime_secs%60
+        );
+        HU_AddAPMessage(stats);
     }
 }
 
