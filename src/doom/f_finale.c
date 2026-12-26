@@ -149,7 +149,7 @@ void F_StartFinale (void)
 
     // Find the right screen and set the text and background
 
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
     {
     	if (gamemode == commercial)
     	{
@@ -275,7 +275,7 @@ void F_Ticker (void)
 				
       if (i < MAXPLAYERS)
       {	
-	if (!ap_force_disable_behaviors) // [AP] back to level select
+	if (!APDOOM_VanillaBehavior()) // [AP] back to level select
 	  gameaction = ga_levelselect;
 	else
 	if (gamemission == pack_nerve && gamemap == 8)

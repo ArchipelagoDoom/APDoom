@@ -38,6 +38,32 @@ extern "C"
 
 typedef enum
 {
+    // We are connecting to an Archipelago server. This is the default.
+    GAMEMODE_ONLINE,
+
+    // We are playing a game locally using a pre-generated file.
+    // Behaves mostly as above except without connecting to a server.
+    GAMEMODE_OFFLINE,
+
+    // We are in Practice Mode. Set up things for easy player access.
+    GAMEMODE_PRACTICE,
+
+    // Disable most APDoom specific behaviors. Used for demo playback.
+    // Demos are expected to sync and play back in this mode.
+    GAMEMODE_DISABLED,
+} ap_gamemode_t;
+
+extern ap_gamemode_t ap_game_mode;
+extern int ap_race_mode; // Read from server. Used to disable cheats
+extern int ap_debug_mode; // Additional debug info.
+
+// If true, don't do demo-incompatible things.
+#define APDOOM_VanillaBehavior() (ap_game_mode == GAMEMODE_DISABLED)
+
+// ============================================================================
+
+typedef enum
+{
     MSGFILTER_NONE,
     MSGFILTER_JOINPART,
     MSGFILTER_TAGCHANGE,
@@ -148,6 +174,8 @@ typedef struct
 {
     const char* temp_init_file; // Used for launcher
     const char* extra_args; // Stored in save file
+
+    ap_gamemode_t gamemode;
 
     const char* ip;
     const char* game;
@@ -402,10 +430,6 @@ typedef struct
 extern ap_state_t ap_state;
 extern int ap_is_in_game; // Don't give items when in menu (Or when dead on the ground).
 extern int ap_episode_count;
-extern int ap_race_mode; // Read from server. Used to disable cheats
-extern int ap_practice_mode; // Offline testing mode.
-extern int ap_debug_mode; // Additional debug info.
-extern int ap_force_disable_behaviors; // Demo compatibility, disable most apdoom stuff
 extern int ap_countdown_timer; // Last countdown number given by the server, -1 for no countdown.
 
 #ifdef BACKWARDS_COMPATIBILITY_1_2_0
@@ -532,11 +556,15 @@ void APDOOM_ObitTags_Add(const char *fmt, ...);
 // ===== SAVE DATA ============================================================
 
 typedef struct {
+    int game_mode; // online, offline, practice
+
     char slot_name[64 + 1]; // -applayer <s> (16 characters, but allow for unicode)
     char address[128 + 1]; // -apserver <s>
     char password[128 + 1]; // -password <s>
 
-    int practice_mode; // -practice
+    char seed_name[64 + 1];
+    char seed_path[256 + 1]; // -apseed <x>
+    int is_race;
 
     // Overrides of server options
     int skill; // -skill <n>
@@ -563,6 +591,16 @@ const ap_savesettings_t *APDOOM_FindSaves(int *save_count);
 const char *APDOOM_GetSaveMemo(const ap_savesettings_t *save);
 int APDOOM_SetSaveMemo(const ap_savesettings_t *save, const char *str);
 int APDOOM_DeleteSave(const ap_savesettings_t *save);
+
+typedef struct {
+    // This is all relevant data in the manifest for a seed file.
+    char player_name[64 + 1];
+    char seed_name[64 + 1];
+    char game[256 + 1];
+    int is_race;
+} ap_seedfileinfo_t;
+
+const ap_seedfileinfo_t *APDOOM_GetSeedFileInfo(const char *path);
 
 // ===== ENERGYLINK ===========================================================
 

@@ -1774,7 +1774,7 @@ void G_PlayerFinishLevel(int player)
     p = &players[player];
 
     // [AP] Inventory hacks which we ignore in AP mode
-    if (ap_force_disable_behaviors)
+    if (APDOOM_VanillaBehavior())
     {
         int i;
 
@@ -2232,7 +2232,7 @@ void G_SecretExitLevel(void)
 
     secretexit = true;
     // [AP] by default, secret exit isn't allowed
-    gameaction = (ap_force_disable_behaviors || apmeta.secretexit ? ga_completed : ga_levelselect);
+    gameaction = (APDOOM_VanillaBehavior() || apmeta.secretexit ? ga_completed : ga_levelselect);
 }
 
 // [crispy] format time for level statistics
@@ -2340,7 +2340,7 @@ void G_DoCompleted(void)
         }
     }
 
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
     {
         // [AP] Ignore intermission stuff. Ready the level select and check for victory.
         ShowLevelSelect();
@@ -2611,7 +2611,7 @@ void G_InitNew(skill_t skill, int episode, int map)
     const char *ep6Sky = DEH_String(RemasterSky ? "SKY6" : "SKY1");
 
     // [AP] Override skill if not doing something like playing a demo
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         skill = (skill_t)ap_state.difficulty;
 
     ap_state.ep = episode;
@@ -2949,7 +2949,7 @@ static const char *defdemoname;
 void G_DeferedPlayDemo(const char *name)
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     defdemoname = name;
@@ -3027,7 +3027,7 @@ void G_DoPlayDemo(void)
 void G_TimeDemo(char *name)
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         return;
 
     skill_t skill;
@@ -3292,7 +3292,7 @@ void G_DoSaveGame(void)
     
     cache_ap_player_state();
 
-    if (ap_force_disable_behaviors)
+    if (APDOOM_VanillaBehavior())
     {
         gameaction = ga_nothing;
         return; // [AP] Don't attempt to create periodic game saves during demos.

@@ -2339,14 +2339,12 @@ void D_DoomMain (void)
 
     if (p)
     {
-	startskill = myargv[p+1][0]-'1';
-	//autostart = true; // Not in AP
-    ap_settings.override_skill = 1;
-    ap_settings.skill = startskill;
+        startskill = myargv[p+1][0]-'1';
+        //autostart = true; // Not in AP
     }
-    else if (ap_practice_mode)
+    if (p || ap_settings.gamemode == GAMEMODE_PRACTICE)
     {
-        // Ensure skill is set for practice
+        // Override skill if set; also ensure it's set for practice
         ap_settings.override_skill = 1;
         ap_settings.skill = startskill;
     }

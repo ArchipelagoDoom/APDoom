@@ -97,9 +97,7 @@ void APC_ParseCommandLine(ap_settings_t *ap_settings, const char *default_game_d
         || M_CheckParm("-testcontrols"))
     {
         printf("Not initializing Archipelago due to certain command line arguments being specified.\n");
-        ap_practice_mode = true;
-        ap_force_disable_behaviors = true;
-        I_AtExit(apdoom_remove_save_dir, true);
+        ap_settings->gamemode = GAMEMODE_DISABLED;
         return;
     }
 
@@ -205,7 +203,7 @@ void APC_ParseCommandLine(ap_settings_t *ap_settings, const char *default_game_d
     if (M_CheckParm("-practice"))
     {
         printf("Entering practice mode.\n");
-        ap_practice_mode = true;
+        ap_settings->gamemode = GAMEMODE_PRACTICE;
         I_AtExit(apdoom_remove_save_dir, true);
         return;
     }
@@ -222,6 +220,33 @@ void APC_ParseCommandLine(ap_settings_t *ap_settings, const char *default_game_d
         ap_settings->save_dir = myargv[p + 1];
         M_MakeDirectory(ap_settings->save_dir);
     }
+
+    //!
+    // @category archipelago
+    //
+    // Signals offline, local play, without an Archipelago server.
+    //
+    if (M_CheckParm("-offline"))
+    {
+        ap_settings->gamemode = GAMEMODE_OFFLINE;
+
+        //!
+        // @arg <file_name>
+        // @category archipelago
+        //
+        // The seed file to load for a local game.
+        // Required.
+        //
+        p = M_CheckParmWithArgs("-apseed", 1);
+        if (!p)
+            I_Error("Required command line arguments are missing.\nThe '-apseed' parameter requires an argument.");
+        ap_settings->ip = myargv[p + 1];
+
+        return;
+    }
+
+    // Guaranteed to be doing something online at this point.
+    ap_settings->gamemode = GAMEMODE_ONLINE;
 
     //!
     // @arg <server_address>

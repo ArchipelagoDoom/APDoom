@@ -101,7 +101,7 @@ P_GiveAmmo
     }
     
 	// [NS] Halve if needed.
-  if (!ap_force_disable_behaviors)
+  if (!APDOOM_VanillaBehavior())
   {
 		// [AP] Don't halve if in AP. We need those ammos more than anything!
   }
@@ -196,7 +196,7 @@ P_GiveWeapon
   weapontype_t	weapon,
   boolean	dropped )
 {
-	if (!ap_force_disable_behaviors) // [AP] forced demo compatibility
+	if (!APDOOM_VanillaBehavior()) // [AP] forced demo compatibility
 	{
 		if (dropped)
 			return false; // [AP] We don't give dropped weapons
@@ -678,7 +678,7 @@ P_TouchSpecialThing
 	    player->backpack = true;
 	}
 #else
-  if (ap_force_disable_behaviors)
+  if (APDOOM_VanillaBehavior())
   {
   	// Replicate above using player_state.
     if (ap_state.player_state.capacity_upgrades[0] == 0)
@@ -932,7 +932,7 @@ P_KillMobj_Real // So we can specify death by death link
         return;
 
     // In AP monsters don't drop weapons, they drop ammo instead
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
     {
         switch (item)
         {

@@ -41,4 +41,6 @@ void LI_HandleEvents(void);
 int LI_HasTextInput(const char *buffer);
 void LI_SetTextInput(char *buffer, int size);
 
+void LI_SetFileDrop(void (*callback)(const char*));
+
 #endif

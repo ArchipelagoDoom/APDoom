@@ -548,7 +548,7 @@ void P_LoadThings (int lump)
 	for (i = 0; i < numthings; ++i)
 		remapped_things[i] = mt[i].type;
 
-	if (!ap_force_disable_behaviors && ap_state.random_monsters > 0)
+	if (!APDOOM_VanillaBehavior() && ap_state.random_monsters > 0)
     {
         // Differ random seeds per map (and also per seed, done in ap_srand)
         ap_srand(gameepisode * 1000 + gamemap);
@@ -599,7 +599,7 @@ void P_LoadThings (int lump)
 		P_MTRando_Run(mt, numthings, remapped_things);
     }
 
-	if (!ap_force_disable_behaviors && ap_state.random_items > 0)
+	if (!APDOOM_VanillaBehavior() && ap_state.random_items > 0)
     {
         // Differ random seeds per map (and also per seed, done in ap_srand)
         ap_srand(gameepisode * 1000 + gamemap + 1000000);
@@ -645,7 +645,7 @@ void P_LoadThings (int lump)
 	spawnthing.options = SHORT(mt->options);
 
 	// [AP] Replace AP locations with AP item
-	if (ap_force_disable_behaviors || (mt->options & APMTF_DONT_RANDOMIZE))
+	if (APDOOM_VanillaBehavior() || (mt->options & APMTF_DONT_RANDOMIZE))
 	{
 		// Inhibit randomization. The item spawns as it normally would.
 	}
@@ -684,7 +684,7 @@ void P_LoadThings (int lump)
 
     // [AP] The number of items we attempted to spawn should match the true check count
     // If it doesn't then the level mismatched by having too few things
-    if (!ap_force_disable_behaviors && num_ap_items != curlvlinfo->true_check_count)
+    if (!APDOOM_VanillaBehavior() && num_ap_items != curlvlinfo->true_check_count)
         I_Error("P_LoadThings: Archipelago item mismatch.\n\n"
                 "Your version of this map isn't compatible with the map used to generate the logic for this game.");
 
@@ -698,7 +698,7 @@ void P_LoadThings (int lump)
             P_TweakHub(&spawnthing_player1_start, tweak);
     }
 
-    if (!ap_force_disable_behaviors)
+    if (!APDOOM_VanillaBehavior())
         P_SpawnMapThing(&spawnthing_player1_start, i);
 
     if (!deathmatch)

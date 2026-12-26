@@ -646,7 +646,7 @@ void P_TouchSpecialThing(mobj_t * special, mobj_t * toucher)
                 player->backpack = true;
             }
 #else
-            if (ap_force_disable_behaviors)
+            if (APDOOM_VanillaBehavior())
             {
                 // Replicate above using player_state.
                 if (ap_state.player_state.capacity_upgrades[0] == 0)

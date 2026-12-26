@@ -42,7 +42,7 @@ static int pulsating_color = 0;
 
 // Save settings that we build for new connections
 ap_savesettings_t game_settings = {
-    "", "archipelago.gg:", "", false,
+    GAMEMODE_ONLINE, "", "archipelago.gg:", "", "", "", false,
     -1, -1, -1, -1, -1, -1, -1,
     ""
 };
@@ -349,6 +349,7 @@ typedef enum {
     MENU_ADVANCED_OPTIONS,
     MENU_LOAD_SAVED_GAME,
     MENU_LOAD_OPTIONS,
+    MENU_OFFLINE_SEED,
     NUM_MENUS
 } menulist_t;
 
@@ -381,6 +382,8 @@ typedef struct menudata_s {
     const menutarget_t *target_list;
 
     layer_t *layer; // The layer the menu is drawn on.
+
+    bool always_reinit; // Reinit even on back.
 
     struct {
         // If scrolling is enabled for this menu. Nothing here applies if false.
@@ -428,6 +431,10 @@ static void LoadOptions_Init(menudata_t *data);
 static void LoadOptions_Draw(menudata_t *data);
 static void LoadOptions_Input(menudata_t *data);
 
+static void OfflineSeed_Init(menudata_t *data);
+static void OfflineSeed_Draw(menudata_t *data);
+static void OfflineSeed_Input(menudata_t *data);
+
 struct {
     void (*initfunc)(menudata_t *data);
     void (*drawfunc)(menudata_t *data);
@@ -443,6 +450,7 @@ struct {
     {AdvancedOptions_Init, AdvancedOptions_Draw, AdvancedOptions_Input},
     {LoadSavedGame_Init, LoadSavedGame_Draw, LoadSavedGame_Input},
     {LoadOptions_Init, LoadOptions_Draw, LoadOptions_Input},
+    {OfflineSeed_Init, OfflineSeed_Draw, OfflineSeed_Input},
 };
 
 static const char* menuopt_text = NULL;
@@ -700,11 +708,67 @@ static const menutarget_t MainTargets[] = {
     {40, 320, "Quit"},
 };
 
+static void SoloGameResponder(const char *file)
+{
+    const char *base = M_BaseName(file);
+    char *lower = M_StringDuplicate(base);
+    bool is_apdoom_file = false;
+
+    M_ForceLowercase(lower);
+    is_apdoom_file = M_StringEndsWith(lower, ".apdoom");
+    free(lower);
+
+    if (!is_apdoom_file)
+        return;
+
+    const ap_seedfileinfo_t *info = APDOOM_GetSeedFileInfo(file);
+    if (!info)
+    {
+        LN_OpenDialog(DIALOG_OK, "Can't Open Seed",
+            "This \xA2.apdoom\xA0 seed file is missing critical data and cannot be loaded.");
+        return;
+    }
+
+    int i;
+    for (i = 0; all_worlds[i]; ++i)
+    {
+        if (!strcmp(info->game, all_worlds[i]->apname))
+            break;
+    }
+    if (!all_worlds[i])
+    {
+        char *reason = LN_allocsprintf(
+            "This seed file requires the game \xA4%s\xA0, which you do not have installed.\n"
+            "\n"
+            "Please add this game to your \"Games\" folder, restart the launcher and then "
+            "try again. For more information, see the \"Installing a New World\" section "
+            "of the Archipelago Doom Worlds Index.\n"
+            "\xA2https://archipelagodoom.github.io/worlds/\xA2", info->game);        
+        LN_OpenDialog(DIALOG_OK, "Can't Open Seed", reason);
+        free(reason);
+        return;
+    }
+    else if (!extra_world_info[i].is_functional)
+    {
+        LN_OpenDialog(DIALOG_OK, "Can't Select Game", extra_world_info[i].error_reason);
+        return;
+    }
+
+    game_settings.world = all_worlds[i];
+    game_settings.is_race = info->is_race;
+    snprintf(game_settings.seed_path, 256 + 1, "%s", file);
+    snprintf(game_settings.seed_name, 64 + 1,  "%s", info->seed_name);
+    snprintf(game_settings.slot_name, 64 + 1,  "%s", info->player_name);
+    next_menu = MENU_OFFLINE_SEED;
+}
+
 static void Main_Init(menudata_t *data)
 {
     data->target_count = 5;
     data->target_list = MainTargets;
     data->controls[NAV_BACK    - NAV_ISBUTTON] = "Exit";
+    data->always_reinit = true;
+    LI_SetFileDrop(SoloGameResponder);
 }
 
 static void Main_Draw(menudata_t *data)
@@ -976,7 +1040,8 @@ static void LoadOptions_Input(menudata_t *data)
     default: break;
     case 0:
         memcpy(&game_settings, &lsg_savegame_cache[save_cursor], sizeof(ap_savesettings_t));
-        next_menu = MENU_CONNECT;
+        next_menu = (lsg_savegame_cache[save_cursor].game_mode == GAMEMODE_ONLINE)
+            ? MENU_CONNECT : MENU_OFFLINE_SEED;
         break;
     case 1:
         OpenOnScreenKeyboard(data->target_list[result].y);
@@ -1173,7 +1238,7 @@ static void Practice_Init(menudata_t *data)
     data->target_count = 4;
     data->target_list = PracticeTargets;
 
-    game_settings.practice_mode = true;
+    game_settings.game_mode = GAMEMODE_PRACTICE;
 
     game_settings.skill = 3;
     game_settings.monster_rando = 0;
@@ -1246,7 +1311,7 @@ static void Connect_Init(menudata_t *data)
     data->target_count = 7;
     data->target_list = ConnectTargets;
 
-    game_settings.practice_mode = false;
+    game_settings.game_mode = GAMEMODE_ONLINE;
 
     editing_savegame = (menu_stack[menu_stack_pos-1] == MENU_LOAD_SAVED_GAME);
     if (editing_savegame)
@@ -1411,7 +1476,7 @@ static int AdvOptDrawResetLevel(int num, menudata_t *data, void *arg)
 static int AdvOptDrawDeathLink(int num, menudata_t *data, void *arg)
 {
     const char *text = "\xA9<unchanged>";
-    if (game_settings.practice_mode)
+    if (game_settings.game_mode != GAMEMODE_ONLINE)
         text = "\xA9<not available>";
     else if (game_settings.no_deathlink > 0)
         text = "Force Off";
@@ -1487,7 +1552,7 @@ static void AdvancedOptions_Input(menudata_t *data)
                 *AdvOptValues[result].value = AdvOptValues[result].range_max;
             else if (--*AdvOptValues[result].value < AdvOptValues[result].range_min)
                 *AdvOptValues[result].value = -1;
-            if (game_settings.practice_mode && *AdvOptValues[result].value == -1)
+            if (game_settings.game_mode == GAMEMODE_PRACTICE && *AdvOptValues[result].value == -1)
                 *AdvOptValues[result].value = AdvOptValues[result].range_max;
         }
         else
@@ -1496,7 +1561,7 @@ static void AdvancedOptions_Input(menudata_t *data)
                 *AdvOptValues[result].value = AdvOptValues[result].range_min;
             else if (++*AdvOptValues[result].value > AdvOptValues[result].range_max)
                 *AdvOptValues[result].value = -1;
-            if (game_settings.practice_mode && *AdvOptValues[result].value == -1)
+            if (game_settings.game_mode == GAMEMODE_PRACTICE && *AdvOptValues[result].value == -1)
                 *AdvOptValues[result].value = AdvOptValues[result].range_min;
         }
         break;
@@ -1511,6 +1576,108 @@ static void AdvancedOptions_Input(menudata_t *data)
     }
 }
 
+// ----- Offline Seed ---------------------------------------------------------
+
+static const menutarget_t OfflineSeedTargets[] = {
+    {40, 220, "Start",           DisableStartIfNoWorld},
+    {40, 260, "Random Music",    AdvOptDrawMusicRando},
+    {40, 280, "Extra Arguments", TextInputDrawer, &game_settings.extra_cmdline},
+    {40, 320, "Back"},
+};
+
+static void OfflineSeed_Init(menudata_t *data)
+{
+    data->target_count = 4;
+    data->target_list = OfflineSeedTargets;
+    game_settings.game_mode = GAMEMODE_OFFLINE;
+
+    // Set overrides to unchanged.
+    game_settings.skill = -1;
+    game_settings.monster_rando = -1;
+    game_settings.item_rando = -1;
+    game_settings.flip_levels = -1;
+    game_settings.reset_level = -1;
+    game_settings.no_deathlink = -1;
+
+    editing_savegame = (menu_stack[menu_stack_pos-1] == MENU_LOAD_SAVED_GAME);
+    if (!editing_savegame)
+        game_settings.music_rando = -1;
+}
+
+static void OfflineSeed_Draw(menudata_t *data)
+{
+    const char *world_name = "\xA9<no game selected>";
+    if (game_settings.world)
+        world_name = ColoredWorldName(game_settings.world->fullname, "\xA4");
+
+    DrawHeader(data->layer, 100, "Start Offline Seed");
+    DrawMenuItem(data->layer, 40, 120, false, "\xA2" "Game");
+    DrawMenuItem(data->layer, 40, 140, false, "\xA2" "Name");
+    DrawMenuItem(data->layer, 40, 160, false, "\xA2" "Seed ID");
+    DrawMenuItem(data->layer, 40, 180, false, "\xA2" "Race Mode");
+    DrawLabel(data->layer, 40, 120, world_name);
+    DrawLabel(data->layer, 40, 140, game_settings.slot_name);
+    DrawLabel(data->layer, 40, 160, game_settings.seed_name);
+    DrawLabel(data->layer, 40, 180, game_settings.is_race ? "Enabled" : "\xA9" "Disabled");
+}
+
+static void OfflineSeed_Input(menudata_t *data)
+{
+    int interaction_type;
+    int result = StandardMenuInput(data, &interaction_type);
+
+    LI_SetTextInput((data->cursor == 2 ? game_settings.extra_cmdline : NULL), 256 + 1);
+
+    if (steam_osk_available && data->prev_cursor != data->cursor)
+    {
+        const bool was_null = (data->controls[0] == NULL);
+
+        data->controls[0] = (data->cursor == 2 ? "Show Keyboard" : NULL);
+        if ((data->controls[0] == NULL) ^ (was_null))
+            refresh_controls = true;
+        CloseOnScreenKeyboard();
+    }
+
+    if (result < 0)
+        return;
+
+    switch (result)
+    {
+    case 0:
+        if (interaction_type == INTERACT_SELECT)
+            next_menu = MENUSPEC_EXECUTE_GAME;
+        break;
+    case 1: // Random Music toggle
+        if (interaction_type == INTERACT_LEFT)
+        {
+            if (*AdvOptValues[3].value == -1)
+                *AdvOptValues[3].value = AdvOptValues[3].range_max;
+            else if (--*AdvOptValues[3].value < AdvOptValues[3].range_min)
+                *AdvOptValues[3].value = -1;
+        }
+        else
+        {
+            if (*AdvOptValues[3].value == -1)
+                *AdvOptValues[3].value = AdvOptValues[3].range_min;
+            else if (++*AdvOptValues[3].value > AdvOptValues[3].range_max)
+                *AdvOptValues[3].value = -1;
+        }
+        break;
+    case 2: // Extra options
+        if (interaction_type == INTERACT_SELECT)
+            OpenOnScreenKeyboard(data->target_list[result].y);
+        break;
+    case 3:
+        if (interaction_type == INTERACT_SELECT)
+            next_menu = MENUSPEC_BACK;
+        break;
+    }
+
+    if (next_menu == MENUSPEC_EXECUTE_GAME && !game_settings.world)
+        next_menu = MENU_NONE;
+    if (next_menu == MENUSPEC_EXECUTE_GAME)
+        settings_to_execute = &game_settings;
+}
 
 // ============================================================================
 // Main Loop
@@ -1642,6 +1809,19 @@ void D_DoomMain(void)
     menus[MENU_MAIN].initfunc(&menus[MENU_MAIN].data);
     anim_step = 0;
 
+    // If first argument is an apdoom seed (via drag and drop?), immediately go to seed menu.
+    if (myargc >= 2 && myargv[1][0] != '-')
+    {
+        SoloGameResponder(myargv[1]);
+        if (next_menu == MENU_OFFLINE_SEED)
+        {
+            menu_stack[++menu_stack_pos] = MENU_OFFLINE_SEED;
+            menus[MENU_OFFLINE_SEED].data.cursor = 0;
+            menus[MENU_OFFLINE_SEED].initfunc(&menus[next_menu].data);
+            next_menu = MENU_NONE;
+        }
+    }
+
     LV_SetBrightness(l_bg_primary, 0, 0);
     LV_SetBrightness(l_bg_primary, 255, 4);
 
@@ -1694,6 +1874,7 @@ void D_DoomMain(void)
         if (next_menu) // Disable text input on any menu switch.
         {
             LI_SetTextInput(NULL, 0);
+            LI_SetFileDrop(NULL);
             CloseOnScreenKeyboard();
         }
 
@@ -1713,9 +1894,12 @@ void D_DoomMain(void)
         case MENUSPEC_BACK:
             if (menu_stack_pos <= 0)
                 I_Quit();
-            --menu_stack_pos;
-            LV_SetBrightness(l_primary, 128, 0);
-            LV_SetBrightness(l_primary, 255, 16);
+
+            const int prev_menu = menu_stack[--menu_stack_pos];
+            if (menus[prev_menu].data.always_reinit)
+                menus[prev_menu].initfunc(&menus[prev_menu].data);
+            LV_SetBrightness(menus[prev_menu].data.layer, 128, 0);
+            LV_SetBrightness(menus[prev_menu].data.layer, 255, 16);
             refresh_controls = true;
             anim_step = 0;
             break;
