@@ -58,7 +58,7 @@ extern int ap_race_mode; // Read from server. Used to disable cheats
 extern int ap_debug_mode; // Additional debug info.
 
 // If true, don't do demo-incompatible things.
-#define APDOOM_VanillaBehavior() (ap_game_mode == GAMEMODE_DISABLED)
+#define ap_force_disable_behaviors (ap_game_mode == GAMEMODE_DISABLED)
 
 // ============================================================================
 

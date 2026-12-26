@@ -1841,7 +1841,7 @@ void G_PlayerFinishLevel (int player)
     p = &players[player]; 
 	 
     // [AP] Don't take powers (invuln, etc) away on level completion
-    if (APDOOM_VanillaBehavior())
+    if (ap_force_disable_behaviors)
         memset (p->powers, 0, sizeof (p->powers)); 
     memset (p->cards, 0, sizeof (p->cards)); 
     memset (p->tryopen, 0, sizeof (p->tryopen)); // [crispy] blinking key or skull in the status bar
@@ -2246,7 +2246,7 @@ void G_SecretExitLevel (void)
 	secretexit = true; 
     G_ClearSavename();
     // [AP] by default, secret exit isn't allowed
-    gameaction = (APDOOM_VanillaBehavior() || apmeta.secretexit ? ga_completed : ga_levelselect);
+    gameaction = (ap_force_disable_behaviors || apmeta.secretexit ? ga_completed : ga_levelselect);
 } 
 
 // [crispy] format time for level statistics
@@ -2440,7 +2440,7 @@ void G_DoCompleted (void)
 //#endif
 */
     
-    if (!APDOOM_VanillaBehavior())
+    if (!ap_force_disable_behaviors)
     {
         // [AP] Ignore intermission stuff. Ready the level select and check for victory.
         ShowLevelSelect();
@@ -2929,7 +2929,7 @@ void G_DoSaveGame (void)
 
     cache_ap_player_state();
 
-    if (APDOOM_VanillaBehavior())
+    if (ap_force_disable_behaviors)
     {
         gameaction = ga_nothing;
         return; // [AP] Don't attempt to create periodic game saves during demos.
@@ -3104,7 +3104,7 @@ G_InitNew
     ap_state.map = idx.map + 1;
 
     // [AP] Override skill if not doing something like playing a demo
-    if (!APDOOM_VanillaBehavior())
+    if (!ap_force_disable_behaviors)
         skill = (skill_t)ap_state.difficulty;
 
     const char *skytexturename;
@@ -3595,7 +3595,7 @@ void G_BeginRecording (void)
 void G_DeferedPlayDemo(const char *name)
 { 
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!APDOOM_VanillaBehavior())
+    if (!ap_force_disable_behaviors)
         return;
 
     defdemoname = name; 
@@ -3807,7 +3807,7 @@ void G_DoPlayDemo (void)
 void G_TimeDemo (char* name) 
 {
     // [AP] Don't play demo. Picking up items in the demo will break our state!
-    if (!APDOOM_VanillaBehavior())
+    if (!ap_force_disable_behaviors)
         return;
 
     //!
