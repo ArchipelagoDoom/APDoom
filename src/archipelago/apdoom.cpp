@@ -2749,7 +2749,7 @@ const ap_seedfileinfo_t* APDOOM_GetSeedFileInfo(const char *path)
 
 	static ap_seedfileinfo_t seedinfo;
 	snprintf(seedinfo.player_name, 64 + 1, "%s", manifest["player_name"].asCString());
-	snprintf(seedinfo.seed_name, 256 + 1, "%s", manifest["seed_name"].asCString());
+	snprintf(seedinfo.seed_name, 64 + 1, "%s", manifest["seed_name"].asCString());
 	snprintf(seedinfo.game, 256 + 1, "%s", manifest["game"].asCString());
 	seedinfo.is_race = manifest.get("is_race", false).asBool();
 	return &seedinfo;
