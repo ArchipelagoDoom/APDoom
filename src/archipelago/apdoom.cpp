@@ -136,6 +136,7 @@ static std::map<int64_t, int64_t> offline_location_info; // Map of location to i
 static bool ap_initialized = false;
 static std::vector<std::pair<std::string, ap_messagefilter_t>> ap_cached_messages;
 static std::string ap_player_name;
+static std::string ap_seed_name; // As received from the server, no modifications
 static std::string ap_seed_string;
 static std::vector<ap_notification_icon_t> ap_notification_icons;
 static bool ap_items_synced = false;
@@ -666,6 +667,7 @@ static void set_save_path(std::string seed_name)
 	ap_seed_string = (is_numerical_seed ? "AP_" : "") + seed_name + "_" + string_to_hex(ap_player_name.c_str());
 	ap_save_path /= ap_world_info->shortname;
 	ap_save_path /= ap_seed_string;
+	ap_seed_name = seed_name;
 
 	// Create a directory where saves will go for this AP seed.
 #if defined(_WIN32) && defined(__GNUC__)
@@ -823,9 +825,6 @@ int apdoom_init(ap_settings_t* settings)
 	case GAMEMODE_OFFLINE:
 		printf("APDOOM: Initializing Game: \"%s\", Offline, Seed: %s\n", settings->game, settings->ip);
 		{
-			// JSON structures inside of the .apdoom seed file.
-			Json::Value manifest, slotdata, locations;
-
 			APZipReader *seedfile = APZipReader_FromFile(settings->ip);
 			if (!seedfile)
 			{
@@ -845,9 +844,10 @@ int apdoom_init(ap_settings_t* settings)
 				return 0;
 			}
 
-			manifest = AP_ReadJson(manifest_file->data, manifest_file->size);
-			slotdata = AP_ReadJson(slotdata_file->data, slotdata_file->size);
-			locations = AP_ReadObfuscatedJson(locations_file->data, locations_file->size);
+			// JSON structures inside of the .apdoom seed file.
+			Json::Value manifest = AP_ReadJson(manifest_file->data, manifest_file->size);
+			Json::Value slotdata = AP_ReadJson(slotdata_file->data, slotdata_file->size);
+			Json::Value locations = AP_ReadObfuscatedJson(locations_file->data, locations_file->size);
 			APZipReader_Close(seedfile);
 
 			// Bail if any object is the wrong type, we're missing expected fields
@@ -1523,12 +1523,20 @@ void save_state()
 		json_override["no_deathlink"] = 1;
 	json_launchdata["overrides"] = json_override;
 
+	json_launchdata["game"] = ap_settings.game;
+	json_launchdata["seed_name"] = ap_seed_name;
+	json_launchdata["is_race"] = ap_race_mode;
+
 	if (ap_game_mode == GAMEMODE_ONLINE)
 	{
-		json_launchdata["game"] = ap_settings.game;
 		json_launchdata["address"] = ap_settings.ip;
 		json_launchdata["slot_name"] = ap_settings.player_name;
 		json_launchdata["server_pass"] = ap_settings.passwd;
+	}
+	else
+	{
+		json_launchdata["slot_name"] = ap_player_name;
+		json_launchdata["seed_path"] = ap_settings.ip;		
 	}
 
 	json["launcher_data"] = json_launchdata;
@@ -2592,19 +2600,31 @@ const ap_savesettings_t *APDOOM_FindSaves(int *save_count)
 					Json::Value json;
 					f >> json;
 
-					if (json.get("_game_mode", GAMEMODE_ONLINE) != GAMEMODE_ONLINE)
-						insert = false; // Wrong game mode
-					else if (json["launcher_data"].isObject())
+					if (json["launcher_data"].isObject())
 					{
 						tmp_savedata.victory = json["victory"].asBool();
+						tmp_savedata.game_mode = json.get("_game_mode", GAMEMODE_ONLINE).asInt();
 
 						json = json["launcher_data"];
-						tmp_savedata.practice_mode = false;
 						tmp_savedata.last_timestamp = json["_last_timestamp"].asInt64();
 						tmp_savedata.initial_timestamp = json["_initial_timestamp"].asInt64();
+						tmp_savedata.is_race = json.get("is_race", false).asBool();
 						snprintf(tmp_savedata.slot_name, 64 + 1, "%s", json["slot_name"].asCString());
-						snprintf(tmp_savedata.address, 128 + 1, "%s", json["address"].asCString());
-						snprintf(tmp_savedata.password, 128 + 1, "%s", json["server_pass"].asCString());
+						snprintf(tmp_savedata.seed_name, 64 + 1, "%s", json.get("seed_name", "").asCString());
+						if (tmp_savedata.game_mode == GAMEMODE_ONLINE)
+						{
+							snprintf(tmp_savedata.address, 128 + 1, "%s", json["address"].asCString());
+							snprintf(tmp_savedata.password, 128 + 1, "%s", json["server_pass"].asCString());
+							tmp_savedata.seed_path[0] = 0;
+						}
+						else if (tmp_savedata.game_mode == GAMEMODE_OFFLINE)
+						{
+							snprintf(tmp_savedata.address, 128 + 1, "%s", "(offline seed)");
+							tmp_savedata.password[0] = 0;
+							snprintf(tmp_savedata.seed_path, 256 + 1, "%s", json["seed_path"].asCString());
+						}
+						else
+							continue;
 						snprintf(tmp_savedata.extra_cmdline, 256 + 1, "%s", json.get("extra_args", "").asCString());
 
 						json = json.get("overrides", Json::objectValue);
@@ -2635,7 +2655,9 @@ const ap_savesettings_t *APDOOM_FindSaves(int *save_count)
 					strftime(memo_buffer, 64 + 1, "%b %d %Y", localtime(&save_timestamp));
 				}
 
-				snprintf(tmp_savedata.description, 64 + 1, "%s: %s", memo_buffer, tmp_savedata.slot_name);
+				snprintf(tmp_savedata.description, 64 + 1, "%s%s: %s", 
+					(tmp_savedata.game_mode == GAMEMODE_OFFLINE ? "\xA2" : ""),
+					memo_buffer, tmp_savedata.slot_name);
 				savedata_cache.emplace_back(tmp_savedata);
 			}
 		}
@@ -2693,6 +2715,44 @@ int APDOOM_DeleteSave(const ap_savesettings_t *save)
 	if (confirm)
 		std::filesystem::remove_all(std::filesystem::current_path() / save->path);
 	return confirm;
+}
+
+const ap_seedfileinfo_t* APDOOM_GetSeedFileInfo(const char *path)
+{
+	APZipReader *seedfile = APZipReader_FromFile(path);
+	if (!seedfile)
+		return NULL;
+
+	APZipFile *manifest_file = APZipReader_GetFile(seedfile, "archipelago.json");
+	APZipFile *locations_file = APZipReader_GetFile(seedfile, "locations.dat");
+	APZipFile *slotdata_file = APZipReader_GetFile(seedfile, "slot_data.json");
+
+	// Every file is necessary, bail if anything's missing
+	if (!manifest_file || !locations_file || !slotdata_file)
+	{
+		APZipReader_Close(seedfile);
+		return NULL;
+	}
+
+	Json::Value manifest = AP_ReadJson(manifest_file->data, manifest_file->size);
+	Json::Value slotdata = AP_ReadJson(slotdata_file->data, slotdata_file->size);
+	Json::Value locations = AP_ReadObfuscatedJson(locations_file->data, locations_file->size);
+	APZipReader_Close(seedfile);
+
+	// Bail if any object is the wrong type, or we're missing expected fields
+	if (!manifest.isObject() || !slotdata.isObject() || !locations.isArray()
+		|| !manifest.isMember("player_name") || !manifest.isMember("seed_name") || !manifest.isMember("game")
+		|| !slotdata.isMember("episodes") || !slotdata.isMember("goal"))
+	{
+		return NULL;
+	}
+
+	static ap_seedfileinfo_t seedinfo;
+	snprintf(seedinfo.player_name, 64 + 1, "%s", manifest["player_name"].asCString());
+	snprintf(seedinfo.seed_name, 256 + 1, "%s", manifest["seed_name"].asCString());
+	snprintf(seedinfo.game, 256 + 1, "%s", manifest["game"].asCString());
+	seedinfo.is_race = manifest.get("is_race", false).asBool();
+	return &seedinfo;
 }
 
 // ----------------------------------------------------------------------------

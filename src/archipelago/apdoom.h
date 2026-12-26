@@ -556,11 +556,15 @@ void APDOOM_ObitTags_Add(const char *fmt, ...);
 // ===== SAVE DATA ============================================================
 
 typedef struct {
+    int game_mode; // online, offline, practice
+
     char slot_name[64 + 1]; // -applayer <s> (16 characters, but allow for unicode)
     char address[128 + 1]; // -apserver <s>
     char password[128 + 1]; // -password <s>
 
-    int practice_mode; // -practice
+    char seed_name[64 + 1];
+    char seed_path[256 + 1]; // -apseed <x>
+    int is_race;
 
     // Overrides of server options
     int skill; // -skill <n>
@@ -587,6 +591,16 @@ const ap_savesettings_t *APDOOM_FindSaves(int *save_count);
 const char *APDOOM_GetSaveMemo(const ap_savesettings_t *save);
 int APDOOM_SetSaveMemo(const ap_savesettings_t *save, const char *str);
 int APDOOM_DeleteSave(const ap_savesettings_t *save);
+
+typedef struct {
+    // This is all relevant data in the manifest for a seed file.
+    char player_name[64 + 1];
+    char seed_name[64 + 1];
+    char game[256 + 1];
+    int is_race;
+} ap_seedfileinfo_t;
+
+const ap_seedfileinfo_t *APDOOM_GetSeedFileInfo(const char *path);
 
 // ===== ENERGYLINK ===========================================================
 

@@ -274,6 +274,18 @@ static void CommonPostExecLoop(int has_init_file, int (*waitfunc)(void))
             "\n"
             "Please connect to this slot using APDoom 1.2.0.");
     }
+    else if (!strcmp(init_result, "InvalidSeed"))
+    {
+        error_reason = LN_allocsprintf(
+            "This \xA2.apdoom\xA0 seed file is missing critical data and "
+            "cannot be loaded. ");
+    }
+    else if (!strcmp(init_result, "FileNotFound"))
+    {
+        error_reason = LN_allocsprintf(
+            "The \xA2.apdoom\xA0 seed file for this game does not exist or "
+            "could not be read. It has likely been moved or deleted.");
+    }
     else
     {
         error_reason = LN_allocsprintf("An unknown error code was returned by APDoom.");
@@ -473,12 +485,17 @@ void LN_ExecuteGame(const ap_savesettings_t *settings)
     AddArgParam("-apinitfile", tmp_initfile);
     AddArgParam("-game", settings->world->shortname);
 
-    if (exec_settings->practice_mode)
+    switch (exec_settings->game_mode)
     {
+    default:
+    case GAMEMODE_PRACTICE:
         AddArg("-practice");
-    }
-    else
-    {
+        break;
+    case GAMEMODE_OFFLINE:
+        AddArg("-offline");
+        AddArgParam("-apseed", exec_settings->seed_path);
+        break;
+    case GAMEMODE_ONLINE:
         AddArgParam("-applayerhex", MakeHexString(exec_settings->slot_name));
         AddArgParam("-apserver", exec_settings->address);
 
@@ -487,6 +504,7 @@ void LN_ExecuteGame(const ap_savesettings_t *settings)
 
         if (exec_settings->no_deathlink > 0)
             AddArg("-apdeathlinkoff");
+        break;
     }
 
     if (exec_settings->skill >= 0)
