@@ -134,6 +134,7 @@ void APC_DrawNotifBox(int x, int y, const char *sprite, boolean disabled)
 void APC_DrawNotifs(void (textfunc)(const char *, int, int), int base_height)
 {
     int notif_count;
+    int real_x, real_y;
     const ap_notification_icon_t* notifs = ap_get_notification_icons(&notif_count);
 
     for (int i = 0; i < notif_count; ++i)
@@ -142,10 +143,21 @@ void APC_DrawNotifs(void (textfunc)(const char *, int, int), int base_height)
         if (notif->state == AP_NOTIF_STATE_PENDING)
             continue;
 
-        const int center_y = 12 + base_height + notif->y;
+        if (crispy->uncapped)
+        {
+            real_x = (notif->oldx + FixedMul(notif->x - notif->oldx, fractionaltic));
+            real_y = (notif->oldy + FixedMul(notif->y - notif->oldy, fractionaltic));
+        }
+        else
+        {
+            real_x = notif->x;
+            real_y = notif->y;
+        }
 
-        APC_DrawNotifBox(notif->x - WIDESCREENDELTA, center_y, notif->sprite, notif->disabled);
+        const int center_y = 12 + base_height + real_y;
+
+        APC_DrawNotifBox(real_x - WIDESCREENDELTA, center_y, notif->sprite, notif->disabled);
         if (notif->text[0])
-            textfunc(notif->text, notif->x + AP_NOTIF_SIZE / 2 + 3 - WIDESCREENDELTA, center_y - 5);
+            textfunc(notif->text, real_x + AP_NOTIF_SIZE / 2 + 3 - WIDESCREENDELTA, center_y - 5);
     }
 }

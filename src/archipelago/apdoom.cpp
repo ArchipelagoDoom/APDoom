@@ -1569,8 +1569,8 @@ static void process_received_item(int64_t item_id)
 		notif.state = AP_NOTIF_STATE_PENDING;
 		notif.velx = 0.0f;
 		notif.vely = 0.0f;
-		notif.x = (int)notif.xf;
-		notif.y = (int)notif.yf;
+		notif.oldx = notif.x = (int)notif.xf;
+		notif.oldy = notif.y = (int)notif.yf;
 		notif.disabled = !given;
 		ap_notification_icons.push_back(notif);
 	}
@@ -2125,6 +2125,8 @@ void apdoom_update()
 			}
 		}
 
+		notification_icon.oldx = notification_icon.x;
+		notification_icon.oldy = notification_icon.y;
 		notification_icon.x = (int)notification_icon.xf;
 		notification_icon.y = (int)notification_icon.yf;
 		previous_y = notification_icon.yf;
