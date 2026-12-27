@@ -2546,7 +2546,10 @@ void G_DoLoadGame(void)
             player->mo->momx = just_loaded_hub->momx;
             player->mo->momy = just_loaded_hub->momy;
             player->mo->momz = just_loaded_hub->momz;
-
+            // Recalculate player's view like they'd teleported,
+            // Fixes uncapped framerate viewpoint weirdness
+            player->viewz = player->mo->z + player->viewheight;
+            player->lookdir = 0;
             // When re-entering a level from the hub, remove fly
             player->mo->flags &= ~MF_NOGRAVITY;
             player->mo->flags2 &= ~MF2_FLY;
