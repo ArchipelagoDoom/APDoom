@@ -2895,6 +2895,10 @@ void G_DoLoadGame (void)
             player->mo->momx = just_loaded_hub->momx;
             player->mo->momy = just_loaded_hub->momy;
             player->mo->momz = just_loaded_hub->momz;
+            // Recalculate player's view like they'd teleported,
+            // Fixes uncapped framerate viewpoint weirdness
+            player->viewz = player->mo->z + player->viewheight;
+            player->centering = true;
             P_SetThingPosition(player->mo);
         }
     }

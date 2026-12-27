@@ -211,6 +211,7 @@ typedef struct
 {
     char sprite[9];
     int x, y;
+    int oldx, oldy; // interpolation for uncapped
     float xf, yf;
     float velx, vely;
     char text[40];
