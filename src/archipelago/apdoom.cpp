@@ -130,7 +130,8 @@ static ap_settings_t ap_settings;
 static AP_RoomInfo ap_room_info;
 static std::vector<int64_t> ap_item_queue; // We queue when we're in the menu.
 static bool ap_was_connected = false; // Got connected at least once. That means the state is valid
-static std::set<int64_t> ap_progressive_locations;
+static std::set<int64_t> ap_progressive_locations; // Location IDs known to have advancement (progression) items
+static std::set<int64_t> checked_locations; // Location IDs that the server says have been done
 static std::set<int64_t> suppressed_locations; // Locations that don't exist in current multiworld (checksanity, etc)
 static std::map<int64_t, int64_t> offline_location_info; // Map of location to item
 static bool ap_initialized = false;
@@ -1461,6 +1462,11 @@ int load_state()
 	else if (ap_game_mode == GAMEMODE_OFFLINE)
 	{
 		ap_energylink_simset(json["energy_link"].asInt64());
+
+		for (const auto& loc_id_json : json["checked_locations"])
+		{
+			f_locrecv(loc_id_json.asInt64());
+		}
 	}
 	
 	json_get_bool_or(json["victory"], ap_state.victory);
@@ -1627,8 +1633,16 @@ void save_state()
 	}
 	else if (ap_game_mode == GAMEMODE_OFFLINE)
 	{ 
-		// Location data is always loaded from the seed file so we don't save it here.
 		json["energy_link"] = ap_energylink_simget();
+
+		// Location data is always loaded from the seed file so we don't save it here.
+		// We *are* the server, though, so we need to save checked location IDs like it would
+		Json::Value json_checked(Json::arrayValue);
+		for (int64_t location_id : checked_locations)
+		{
+			json_checked.append(location_id);
+		}
+		json["checked_locations"] = json_checked;
 	}
 
 
@@ -1852,6 +1866,9 @@ bool find_location(int64_t loc_id, int &ep, int &map, int &index)
 
 void f_locrecv(int64_t loc_id)
 {
+	// Track locations the server says are checked
+	checked_locations.insert(loc_id);
+
 	// Find where this location is
 	int ep = -1;
 	int map = -1;
@@ -1917,26 +1934,16 @@ void apdoom_check_location(ap_level_index_t idx, int index)
 	if (it3 == it2->second.end()) return;
 
 	id = it3->second;
-	if (suppressed_locations.count(id))
-		return;
+	if (suppressed_locations.count(id) || checked_locations.count(id))
+		return; // Server says we shouldn't check, either suppressed or already done
 
 	switch (ap_game_mode)
 	{
 		case GAMEMODE_ONLINE:
 		{
-			if (index >= 0)
-			{
-				if (ap_is_location_checked(idx, index))
-				{
-					printf("APDOOM: Location already checked\n");
-				}
-				else
-				{
-					// No operation -- we wait until AP tells us
-					// (see f_locrecv())
-				}
-			}
 			AP_SendItem(id);
+			// No further operations -- we wait until AP tells us
+			// f_locrecv() will get called by APCpp
 		}
 		break;
 
