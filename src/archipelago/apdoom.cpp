@@ -898,7 +898,7 @@ int apdoom_init(ap_settings_t* settings)
 					// This is a starting inventory item! Grant it immediately.
 					if (!state_loaded)
 						ap_fake_item_msg(item_id, "Archipelago");
-					f_itemrecv(item_id, state_loaded);
+					f_itemrecv(item_id, !state_loaded);
 				}
 				else
 				{
