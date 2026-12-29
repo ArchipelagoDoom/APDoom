@@ -2144,6 +2144,8 @@ void apdoom_check_victory()
 
 	if (ap_game_mode == GAMEMODE_ONLINE)
 		AP_StoryComplete();
+	else
+		printf("APDOOM: Your goal has been completed! Congratulations!\n");
 	ap_settings.victory_callback();
 }
 
