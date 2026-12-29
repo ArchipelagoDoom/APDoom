@@ -44,6 +44,8 @@
 #include <fstream>
 #include <sstream>
 #include <set>
+#include <list>
+#include <unordered_map>
 #include <utility>
 
 #include "local.hpp"
@@ -131,9 +133,7 @@ static AP_RoomInfo ap_room_info;
 static std::vector<int64_t> ap_item_queue; // We queue when we're in the menu.
 static bool ap_was_connected = false; // Got connected at least once. That means the state is valid
 static std::set<int64_t> ap_progressive_locations; // Location IDs known to have advancement (progression) items
-static std::set<int64_t> checked_locations; // Location IDs that the server says have been done
 static std::set<int64_t> suppressed_locations; // Locations that don't exist in current multiworld (checksanity, etc)
-static std::map<int64_t, int64_t> offline_location_info; // Map of location to item
 static bool ap_initialized = false;
 static std::vector<std::pair<std::string, ap_messagefilter_t>> ap_cached_messages;
 static std::string ap_player_name;
@@ -141,6 +141,11 @@ static std::string ap_seed_name; // As received from the server, no modification
 static std::string ap_seed_string;
 static std::vector<ap_notification_icon_t> ap_notification_icons;
 static bool ap_items_synced = false;
+
+// Things primarily used for offline mode
+static std::unordered_map<int64_t, int64_t> offline_location_info; // Map of location to item
+static std::set<int64_t> log_checked_locations; // Location IDs that the server says have been done
+static std::list<int64_t> log_received_items; // Item IDs that we've received in order, used to replay on reload
 
 static AP_GetServerDataRequest race_mode_request; // Required to fetch from server
 
@@ -896,9 +901,10 @@ int apdoom_init(ap_settings_t* settings)
 				if (loc_id < 0)
 				{
 					// This is a starting inventory item! Grant it immediately.
-					if (!state_loaded)
-						ap_fake_item_msg(item_id, "Archipelago");
-					f_itemrecv(item_id, !state_loaded);
+					if (state_loaded)
+						continue;
+					ap_fake_item_msg(item_id, "Archipelago");
+					f_itemrecv(item_id, true);
 				}
 				else
 				{
@@ -1463,10 +1469,11 @@ int load_state()
 	{
 		ap_energylink_simset(json["energy_link"].asInt64());
 
-		for (const auto& loc_id_json : json["checked_locations"])
-		{
+		// Replay locations and items to restore our state
+		for (const auto& loc_id_json : json["server_log"]["checked_locations"])
 			f_locrecv(loc_id_json.asInt64());
-		}
+		for (const auto& item_id_json : json["server_log"]["received_items"])
+			f_itemrecv(item_id_json.asInt64(), false);
 	}
 	
 	json_get_bool_or(json["victory"], ap_state.victory);
@@ -1638,11 +1645,17 @@ void save_state()
 		// Location data is always loaded from the seed file so we don't save it here.
 		// We *are* the server, though, so we need to save checked location IDs like it would
 		Json::Value json_checked(Json::arrayValue);
-		for (int64_t location_id : checked_locations)
-		{
+		for (int64_t location_id : log_checked_locations)
 			json_checked.append(location_id);
-		}
-		json["checked_locations"] = json_checked;
+
+		// Same for received items, so we can replay them on load
+		Json::Value json_received(Json::arrayValue);
+		for (int64_t item_id : log_received_items)
+			json_received.append(item_id);
+
+		json["server_log"] = Json::objectValue;
+		json["server_log"]["checked_locations"] = json_checked;
+		json["server_log"]["received_items"] = json_received;
 	}
 
 
@@ -1773,6 +1786,8 @@ void f_itemrecv(int64_t item_id, bool notify_player)
 {
 	if (!notify_player) // Notify is only false upon receiving a sync packet.
 		ap_items_synced = true;
+	if (ap_game_mode == GAMEMODE_OFFLINE) // Save item receive order when we have no server to remind us
+		log_received_items.push_back(item_id);
 
 	const auto& item_type_table = get_item_type_table();
 	auto it = item_type_table.find(item_id);
@@ -1867,7 +1882,7 @@ bool find_location(int64_t loc_id, int &ep, int &map, int &index)
 void f_locrecv(int64_t loc_id)
 {
 	// Track locations the server says are checked
-	checked_locations.insert(loc_id);
+	log_checked_locations.insert(loc_id);
 
 	// Find where this location is
 	int ep = -1;
@@ -1934,7 +1949,7 @@ void apdoom_check_location(ap_level_index_t idx, int index)
 	if (it3 == it2->second.end()) return;
 
 	id = it3->second;
-	if (suppressed_locations.count(id) || checked_locations.count(id))
+	if (suppressed_locations.count(id) || log_checked_locations.count(id))
 		return; // Server says we shouldn't check, either suppressed or already done
 
 	switch (ap_game_mode)
