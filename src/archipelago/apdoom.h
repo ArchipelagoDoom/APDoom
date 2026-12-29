@@ -106,9 +106,6 @@ typedef struct
     int armor_points;
     int armor_type;
     int ready_weapon; // Last weapon held
-    int kill_count; // We accumulate globally
-    int item_count;
-    int secret_count;
     int* powers;
     int* weapon_owned;
     int* ammo;
