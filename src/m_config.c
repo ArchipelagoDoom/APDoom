@@ -2699,6 +2699,12 @@ static default_t extra_defaults_list[] =
     CONFIG_VARIABLE_INT(apdoom_ap_hubsound),
 
     //!
+    // [AP] Always show obituary messages upon player death.
+    //
+
+    CONFIG_VARIABLE_INT(apdoom_ap_obituaries),
+
+    //!
     // [AP] Filter out join / part / tags messages.
     //
 

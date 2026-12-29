@@ -697,6 +697,7 @@ enum
 
     crispness_sep_ap,
     crispness_shadowhud,
+    crispness_ap_obituaries,
     crispness_ap_automapicons,
     crispness_ap_levelselectmusic,
     crispness_ap_levelselectorder,
@@ -726,6 +727,7 @@ static menuitem_t Crispness4Menu[]=
 #endif
     {-1,"",0,'\0'},
     {3,"",  M_CrispyToggleShadowhud,'s'},
+    {3,"",  M_CrispyToggleAPObituaries,'a'},
     {3,"",	M_CrispyToggleAPAutomapIcons,'a'},
     {3,"",	M_CrispyToggleAPLevelSelectMusic,'l'},
     {3,"",  M_CrispyToggleAPLevelSelectOrder,'l'},
@@ -1815,6 +1817,7 @@ static void M_DrawCrispness4(void)
 
     M_DrawCrispnessSeparator(crispness_sep_ap, "Archipelago");
     M_DrawCrispnessItem(crispness_shadowhud, "Shadow behind HUD text", crispy->shadowhud, true);
+    M_DrawCrispnessItem(crispness_ap_obituaries, "Always show obituaries", crispy->ap_obituaries, true);
     M_DrawCrispnessMultiItem(crispness_ap_automapicons, "Automap AP Icons", multiitem_ap_automapicons, crispy->ap_automapicons, true);
     M_DrawCrispnessItem(crispness_ap_levelselectmusic, "Level Select Music", crispy->ap_levelselectmusic, true);
     M_DrawCrispnessMultiItem(crispness_ap_levelselectorder, "Level Ordering", multiitem_ap_levelselectorder, crispy->ap_levelselectorder, true);

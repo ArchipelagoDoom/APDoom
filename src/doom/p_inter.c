@@ -860,7 +860,7 @@ P_KillMobj_Real // So we can specify death by death link
 
 	if (send_death_link)
 	{
-		const char *obituary = APDOOM_SendDeath();
+		const char *obituary = APDOOM_SendDeath(crispy->ap_obituaries);
 		if (obituary)
 			HU_AddAPMessage(obituary);
 	}

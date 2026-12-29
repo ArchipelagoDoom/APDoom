@@ -1500,9 +1500,6 @@ void set_ap_player_states()
     p->neghealth /* ? */ = p->health = ap_state.player_state.health;
     p->armorpoints = ap_state.player_state.armor_points;
     p->armortype = ap_state.player_state.armor_type;
-    //p->killcount = ap_state.player_state.kill_count;
-    //p->itemcount = ap_state.player_state.item_count;
-    //p->secretcount = ap_state.player_state.secret_count;
 
     if (gamestate == GS_LEVEL && !was_in_level)
     {
@@ -2350,9 +2347,6 @@ void cache_ap_player_state(void)
     ap_state.player_state.armor_points = p->armorpoints;
     ap_state.player_state.armor_type = p->armortype;
     ap_state.player_state.ready_weapon = p->readyweapon;
-    ap_state.player_state.kill_count = p->killcount;
-    ap_state.player_state.item_count = p->itemcount;
-    ap_state.player_state.secret_count = p->secretcount;
     for (int i = 0; i < NUMPOWERS; ++i)
         ap_state.player_state.powers[i] = p->powers[i];
     for (int i = 0; i < NUMWEAPONS; ++i)

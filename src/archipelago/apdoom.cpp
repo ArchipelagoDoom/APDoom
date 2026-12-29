@@ -129,7 +129,6 @@ static int ap_powerup_count = -1;
 static int ap_inventory_count = -1;
 static int max_map_count = -1;
 static ap_settings_t ap_settings;
-static AP_RoomInfo ap_room_info;
 static std::vector<int64_t> ap_item_queue; // We queue when we're in the menu.
 static bool ap_was_connected = false; // Got connected at least once. That means the state is valid
 static std::set<int64_t> ap_progressive_locations; // Location IDs known to have advancement (progression) items
@@ -146,8 +145,6 @@ static bool ap_items_synced = false;
 static std::unordered_map<int64_t, int64_t> offline_location_info; // Map of location to item
 static std::set<int64_t> log_checked_locations; // Location IDs that the server says have been done
 static std::list<int64_t> log_received_items; // Item IDs that we've received in order, used to replay on reload
-
-static AP_GetServerDataRequest race_mode_request; // Required to fetch from server
 
 static std::filesystem::path ap_save_path;
 
@@ -1018,6 +1015,7 @@ int apdoom_init(ap_settings_t* settings)
 				}
 
 				printf("APDOOM: Authenticated\n");
+				AP_RoomInfo ap_room_info;
 				AP_GetRoomInfo(&ap_room_info);
 
 				// If debugging, print detailed room info.
@@ -1052,6 +1050,7 @@ int apdoom_init(ap_settings_t* settings)
 				load_state();
 
 				// Ask the server for race mode state.
+				static AP_GetServerDataRequest race_mode_request; // Must stay static.
 				race_mode_request.key = "_read_race_mode";
 				race_mode_request.type = AP_DataType::Int;
 				race_mode_request.value = &ap_race_mode;
@@ -1373,9 +1372,6 @@ int load_state()
 	json_get_int(json["player"]["armor_points"], ap_state.player_state.armor_points);
 	json_get_int(json["player"]["armor_type"], ap_state.player_state.armor_type);
 	json_get_int(json["player"]["ready_weapon"], ap_state.player_state.ready_weapon);
-	json_get_int(json["player"]["kill_count"], ap_state.player_state.kill_count);
-	json_get_int(json["player"]["item_count"], ap_state.player_state.item_count);
-	json_get_int(json["player"]["secret_count"], ap_state.player_state.secret_count);
 	for (int i = 0; i < ap_powerup_count; ++i)
 		json_get_int(json["player"]["powers"][i], ap_state.player_state.powers[i]);
 	for (int i = 0; i < ap_weapon_count; ++i)
@@ -1401,9 +1397,6 @@ int load_state()
 	printf("    Armor points %i:\n", ap_state.player_state.armor_points);
 	printf("    Armor type %i:\n", ap_state.player_state.armor_type);
 	printf("    Ready weapon: %s\n", get_weapon_name(ap_state.player_state.ready_weapon));
-	printf("    Kill count %i:\n", ap_state.player_state.kill_count);
-	printf("    Item count %i:\n", ap_state.player_state.item_count);
-	printf("    Secret count %i:\n", ap_state.player_state.secret_count);
 	printf("    Active powerups:\n");
 	for (int i = 0; i < ap_powerup_count; ++i)
 		if (ap_state.player_state.powers[i])
@@ -1447,19 +1440,6 @@ int load_state()
 	}
 
 	json_get_int(json["ep"], ap_state.ep);
-	printf("  Enabled episodes: ");
-	int first = 1;
-	for (int i = 0; i < ap_episode_count; ++i)
-	{
-		json_get_int(json["enabled_episodes"][i], ap_state.episodes[i]);
-		if (ap_state.episodes[i])
-		{
-			if (!first) printf(", ");
-			first = 0;
-			printf("%i", i + 1);
-		}
-	}
-	printf("\n");
 	json_get_int(json["map"], ap_state.map);
 	printf("  Episode: %i\n", ap_state.ep);
 	printf("  Map: %i\n", ap_state.map);
@@ -1567,9 +1547,6 @@ void save_state()
 	json_player["armor_points"] = ap_state.player_state.armor_points;
 	json_player["armor_type"] = ap_state.player_state.armor_type;
 	json_player["ready_weapon"] = ap_state.player_state.ready_weapon;
-	json_player["kill_count"] = ap_state.player_state.kill_count;
-	json_player["item_count"] = ap_state.player_state.item_count;
-	json_player["secret_count"] = ap_state.player_state.secret_count;
 
 	Json::Value json_powers(Json::arrayValue);
 	for (int i = 0; i < ap_powerup_count; ++i)
@@ -1628,13 +1605,11 @@ void save_state()
 	json["item_queue"] = json_item_queue;
 
 	json["ep"] = ap_state.ep;
-	for (int i = 0; i < ap_episode_count; ++i)
-		json["enabled_episodes"][i] = ap_state.episodes[i] ? true : false;
 	json["map"] = ap_state.map;
 
 	json["victory"] = ap_state.victory;
 
-	json["version"] = APDOOM_VERSION_FULL_TEXT;
+	json["_version"] = APDOOM_VERSION_FULL_TEXT;
 
 	// Gamemode-dependent fields
 	if (ap_game_mode == GAMEMODE_ONLINE)
@@ -2524,11 +2499,11 @@ void APDOOM_ObitTags_Add(const char *fmt, ...)
 	upcoming_obit_tags.insert(buf);
 }
 
-const char *APDOOM_SendDeath()
+const char *APDOOM_SendDeath(int force_obituary)
 {
 	// Always show obituary messages in debug mode, to debug obit tags.
 	// Also always show obituary messages if the user requested it.
-	if (!ap_debug_mode && !ap_settings.always_show_obituaries)
+	if (!ap_debug_mode && !force_obituary)
 	{
 		if (ap_game_mode != GAMEMODE_ONLINE || !AP_DeathLinkEnabled())
 			return NULL;

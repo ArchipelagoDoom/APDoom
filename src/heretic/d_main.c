@@ -971,6 +971,7 @@ void D_BindVariables(void)
     M_BindIntVariable("apdoom_ap_levelselectmusic", &crispy->ap_levelselectmusic);
     M_BindIntVariable("apdoom_ap_levelselectorder", &crispy->ap_levelselectorder);
     M_BindIntVariable("apdoom_ap_hubsound",         &crispy->ap_hubsound);
+    M_BindIntVariable("apdoom_ap_obituaries",       &crispy->ap_obituaries);
     M_BindIntVariable("apdoom_ap_filterjoinpart",   &crispy->ap_filterjoinpart);
     M_BindIntVariable("apdoom_ap_filtertutorial",   &crispy->ap_filtertutorial);
     M_BindIntVariable("apdoom_ap_filterchat",       &crispy->ap_filterchat);

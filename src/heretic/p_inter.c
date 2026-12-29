@@ -1015,7 +1015,7 @@ void P_KillMobj_Real(mobj_t * source, mobj_t * target, boolean send_death_link)
 
         if (send_death_link)
         {
-            const char *obituary = APDOOM_SendDeath();
+            const char *obituary = APDOOM_SendDeath(crispy->ap_obituaries);
             if (obituary)
                 HU_AddAPMessage(obituary);
         }
