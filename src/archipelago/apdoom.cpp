@@ -2261,9 +2261,11 @@ void APDOOM_ObitTags_Add(const char *fmt, ...)
 	upcoming_obit_tags.insert(buf);
 }
 
-const char *APDOOM_SendDeath()
+const char *APDOOM_SendDeath(int force_obituary)
 {
-	if (!ap_debug_mode && !ap_settings.always_show_obituaries)
+	// Always show obituary messages in debug mode, to debug obit tags.
+	// Also always show obituary messages if the user requested it.
+	if (!ap_debug_mode && !force_obituary)
 	{
 		if (ap_practice_mode || !AP_DeathLinkEnabled())
 			return NULL;

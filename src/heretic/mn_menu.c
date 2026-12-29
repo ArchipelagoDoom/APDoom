@@ -168,6 +168,7 @@ static boolean CrispyAPAutomapIcons(int option);
 static boolean CrispyAPLevelSelectMusic(int option);
 static boolean CrispyAPLevelSelectOrder(int option);
 static boolean CrispyAPHubSound(int option);
+static boolean CrispyAPObituaries(int option);
 static boolean CrispyAPFilterJoinPart(int option);
 static boolean CrispyAPFilterTutorial(int option);
 static boolean CrispyAPFilterChat(int option);
@@ -487,6 +488,7 @@ static Menu_t Crispness3Menu = {
 };
 
 static MenuItem_t Crispness4Items[] = {
+    {ITT_LRFUNC2, "ALWAYS SHOW OBITUARIES:", CrispyAPObituaries, 0, MENU_NONE},
     {ITT_LRFUNC2, "SCROLL MAP ICONS:", CrispyAPAutomapIcons, 0, MENU_NONE},
     {ITT_LRFUNC2, "LEVEL SELECT MUSIC:", CrispyAPLevelSelectMusic, 0, MENU_NONE},
     {ITT_LRFUNC2, "LEVEL ORDERING:", CrispyAPLevelSelectOrder, 0, MENU_NONE},
@@ -496,8 +498,6 @@ static MenuItem_t Crispness4Items[] = {
     {ITT_LRFUNC2, "JOIN / LEAVE MESSAGES:", CrispyAPFilterJoinPart, 0, MENU_NONE},
     {ITT_LRFUNC2, "TUTORIAL MESSAGES:", CrispyAPFilterTutorial, 0, MENU_NONE},
     {ITT_LRFUNC2, "PLAYER CHAT MESSAGES:", CrispyAPFilterChat, 0, MENU_NONE},
-    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
-    {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_EMPTY, NULL, NULL, 0, MENU_NONE},
     {ITT_EFUNC, "FIRST PAGE", CrispyNextPage, 0, MENU_NONE},
@@ -2194,6 +2194,12 @@ static boolean CrispyAPHubSound(int option)
     return true;
 }
 
+static boolean CrispyAPObituaries(int option)
+{
+    crispy->ap_obituaries = !crispy->ap_obituaries;
+    return true;
+}
+
 static boolean CrispyAPFilterJoinPart(int option)
 {
     crispy->ap_filterjoinpart = !crispy->ap_filterjoinpart;
@@ -3621,27 +3627,30 @@ static void DrawCrispness4(void)
 
     DrawCrispnessSubheader("ARCHIPELAGO", 25);
 
+    // Always show obituaries
+    DrawCrispnessItem(crispy->ap_obituaries, 234, 35);
+
     // Show AP icons in automap
-    DrawCrispnessMultiItem(crispy->ap_automapicons, 190, 35, multiitem_ap_automapicons, false);
+    DrawCrispnessMultiItem(crispy->ap_automapicons, 190, 45, multiitem_ap_automapicons, false);
 
     // Play music in level select screen
-    DrawCrispnessItem(crispy->ap_levelselectmusic, 200, 45);
+    DrawCrispnessItem(crispy->ap_levelselectmusic, 200, 55);
 
     // Order to move around the level select map
-    DrawCrispnessMultiItem(crispy->ap_levelselectorder, 175, 55, multiitem_ap_levelselectorder, false);
+    DrawCrispnessMultiItem(crispy->ap_levelselectorder, 175, 65, multiitem_ap_levelselectorder, false);
 
     // Hub activation sound
-    DrawCrispnessItem(crispy->ap_hubsound, 220, 65);
+    DrawCrispnessItem(crispy->ap_hubsound, 220, 75);
 
-    DrawCrispnessSubheader("FILTER MESSAGES", 85);
+    DrawCrispnessSubheader("FILTER MESSAGES", 95);
 
     // Whether to filter out join / leave messages from text log
-    DrawCrispnessMultiItem(crispy->ap_filterjoinpart, 224, 95, multiitem_ap_filters, false);
+    DrawCrispnessMultiItem(crispy->ap_filterjoinpart, 224, 105, multiitem_ap_filters, false);
 
     // Whether to filter out tutorial messages from text log
-    DrawCrispnessMultiItem(crispy->ap_filtertutorial, 200, 105, multiitem_ap_filters, false);
+    DrawCrispnessMultiItem(crispy->ap_filtertutorial, 200, 115, multiitem_ap_filters, false);
 
     // Whether to filter out player chat messages from text log
-    DrawCrispnessMultiItem(crispy->ap_filterchat, 226, 115, multiitem_ap_filters, false);
+    DrawCrispnessMultiItem(crispy->ap_filterchat, 226, 125, multiitem_ap_filters, false);
 }
 

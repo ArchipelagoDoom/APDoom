@@ -163,8 +163,6 @@ typedef struct
     int override_flip_levels; int flip_levels;
     int force_deathlink_off;
     int override_reset_level_on_death; int reset_level_on_death;
-
-    int always_show_obituaries;
 } ap_settings_t;
 
 
@@ -521,7 +519,7 @@ int ap_do_remap(char *lump_name);
 // ===== DEATHLINK & OBITUARIES ===============================================
 
 const char* APDOOM_ReceiveDeath(); // NULL, or death reason
-const char* APDOOM_SendDeath(); // Returns your obituary
+const char* APDOOM_SendDeath(int force_obituary); // Returns your obituary
 void APDOOM_ClearDeath();
 
 void APDOOM_ObitTags_Clear(void);

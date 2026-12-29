@@ -179,15 +179,6 @@ void APC_ParseCommandLine(ap_settings_t *ap_settings, const char *default_game_d
     //!
     // @category archipelago
     //
-    // Always shows obituary messages in the message log,
-    // even when they would otherwise be disabled. (DeathLink off, or practice)
-    //
-    if (M_CheckParm("-obituaries"))
-        ap_settings->always_show_obituaries = 1;
-
-    //!
-    // @category archipelago
-    //
     // Enables extra tools (only in offline play)
     // and displays extra information that may be useful when making a world.
     //

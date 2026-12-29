@@ -348,7 +348,14 @@ void M_CrispyToggleAPLevelSelectOrder(int choice)
 
 void M_CrispyToggleAPHubSound(int choice)
 {
-  crispy->ap_hubsound = !crispy->ap_hubsound;
+    choice = 0;
+    crispy->ap_hubsound = !crispy->ap_hubsound;
+}
+
+void M_CrispyToggleAPObituaries(int choice)
+{
+    choice = 0;
+    crispy->ap_obituaries = !crispy->ap_obituaries;
 }
 
 void M_CrispyToggleAPFilterJoinPart(int choice)
