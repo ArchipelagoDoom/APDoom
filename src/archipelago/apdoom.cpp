@@ -756,6 +756,7 @@ int apdoom_init(ap_settings_t* settings)
 		ap_state.max_ammo_add[i] = ap_game_info.ammo_types[i].max_ammo;
 	}
 	memset(ap_state.player_state.capacity_upgrades, 0, sizeof(int) * ap_ammo_count);
+	recalc_max_ammo();
 
 	// initialize checked location lists
 	for (ap_level_index_t *idx = ap_get_all_levels(); idx->ep != -1; ++idx)
@@ -890,6 +891,9 @@ int apdoom_init(ap_settings_t* settings)
 			if (slotdata.isMember("ammo_start"))           f_ammo_start(AP_DumpJson(slotdata["ammo_start"]));
 			if (slotdata.isMember("ammo_add"))             f_ammo_add(AP_DumpJson(slotdata["ammo_add"]));
 			if (slotdata.isMember("energy_link"))          f_energylink(AP_DumpJson(slotdata["energy_link"]));
+
+			// Calculate player's max ammo now that we know their ammo capacity settings.
+			recalc_max_ammo();
 
 			int state_loaded = load_state();
 			for (auto &location : locations)
@@ -1039,6 +1043,12 @@ int apdoom_init(ap_settings_t* settings)
 
 				ap_player_name = ap_settings.player_name;
 				set_save_path(ap_room_info.seed_name);
+
+				// Calculate player's max ammo now that we know their ammo capacity settings.
+				// We want load_state to be able to override this though, because the server could potentially lag and
+				// not process our Sync immediately. Loading max ammo from the ap state handles that brief period.
+				recalc_max_ammo();
+
 				load_state();
 
 				// Ask the server for race mode state.
@@ -1101,9 +1111,6 @@ int apdoom_init(ap_settings_t* settings)
 	// ------------------------------------------------------------------------
 	// At this point, we are ready to play and know our settings.
 	// Make sure our game state is set up appropriately.
-
-	// Make sure that ammo starts at correct base values no matter what
-	recalc_max_ammo();
 
 	// If none episode is selected, select the first one.
 	int ep_count = 0;
