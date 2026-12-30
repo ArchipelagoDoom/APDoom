@@ -902,13 +902,17 @@ int apdoom_init(ap_settings_t* settings)
 			if (slotdata.isMember("random_monsters"))      f_random_monsters(slotdata["random_monsters"].asInt());
 			if (slotdata.isMember("random_pickups"))       f_random_items(slotdata["random_pickups"].asInt());
 			if (slotdata.isMember("random_music"))         f_random_music(slotdata["random_music"].asInt());
-			if (slotdata.isMember("flip_levels"))          f_flip_levels(slotdata["flip_levels"].asInt());
 			if (slotdata.isMember("goal"))                 f_goal(AP_DumpJson(slotdata["goal"]));
 			if (slotdata.isMember("suppressed_locations")) f_suppressed_locations(AP_DumpJson(slotdata["suppressed_locations"]));
 			if (slotdata.isMember("episodes"))             f_episodes(AP_DumpJson(slotdata["episodes"]));
 			if (slotdata.isMember("ammo_start"))           f_ammo_start(AP_DumpJson(slotdata["ammo_start"]));
 			if (slotdata.isMember("ammo_add"))             f_ammo_add(AP_DumpJson(slotdata["ammo_add"]));
 			if (slotdata.isMember("energy_link"))          f_energylink(AP_DumpJson(slotdata["energy_link"]));
+
+			// Well heck, flip_levels gets added to Heretic slot data as an empty string. Account for this
+			if (slotdata.isMember("flip_levels") && slotdata["flip_levels"].isInt())
+				f_flip_levels(slotdata["flip_levels"].asInt());
+
 
 			// Calculate player's max ammo now that we know their ammo capacity settings.
 			recalc_max_ammo();
