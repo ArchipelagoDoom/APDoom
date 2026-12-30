@@ -55,8 +55,15 @@
 static Json::Value AP_ReadJson(const char *data, size_t size)
 {
 	static Json::CharReaderBuilder builder;
-	std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
+	static bool ready = false;
 
+	if (!ready)
+	{
+		builder["collectComments"] = false;
+		ready = true;
+	}
+
+	std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
 	Json::Value json;
 	reader->parse(data, data+size, &json, NULL);
 	return json;
@@ -66,6 +73,26 @@ static Json::Value AP_ReadJson(const char *data, size_t size)
 static Json::Value AP_ReadJson(const std::string &data)
 {
 	return AP_ReadJson(data.data(), data.size());
+}
+
+
+static std::string AP_DumpJson(const Json::Value &value)
+{
+	static Json::StreamWriterBuilder builder;
+	static bool ready = false;
+
+	if (!ready)
+	{
+		builder["commentStyle"] = "None";
+		builder["enableYAMLCompatibility"] = false;
+		builder["indentation"] = "";
+		ready = true;
+	}
+
+	std::unique_ptr<Json::StreamWriter> writer(builder.newStreamWriter());
+	std::stringstream stream;
+	writer->write(value, &stream);
+	return stream.str();
 }
 
 
@@ -95,12 +122,6 @@ static Json::Value AP_ReadObfuscatedJson(const char *data, size_t size)
 	return result;
 }
 
-
-static std::string AP_DumpJson(const Json::Value &value)
-{
-	Json::FastWriter writer;
-	return writer.write(value);
-}
 
 ap_game_t ap_base_game; // doom, doom2, or heretic (see local.hpp)
 
@@ -1650,7 +1671,7 @@ void save_state()
 #endif
 		return; // Ok that's bad. we won't save player state
 	}
-	f << json;
+	f << AP_DumpJson(json);
 }
 
 
