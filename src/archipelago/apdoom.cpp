@@ -687,7 +687,8 @@ static void set_save_path(std::string seed_name)
 	else
 		ap_save_path = std::filesystem::current_path() / "save";
 
-	bool is_numerical_seed = (seed_name.find_first_not_of("0123456789") == std::string::npos);
+	// Attempt to keep save paths identical after PR#6580. "W" is the webhost gen marker
+	bool is_numerical_seed = (seed_name.find_first_not_of("W0123456789") == std::string::npos);
 	ap_seed_string = (is_numerical_seed ? "AP_" : "") + seed_name + "_" + string_to_hex(ap_player_name.c_str());
 	ap_save_path /= ap_world_info->shortname;
 	ap_save_path /= ap_seed_string;
