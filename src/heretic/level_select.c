@@ -124,8 +124,9 @@ static void level_select_nav_enter()
         S_StartSound(NULL, sfx_dorcls);
         play_level(selected_ep, selected_level[selected_ep]);
     }
-    else if (ap_practice_mode && ap_debug_mode) // If offline debug, unlock the level
+    else if (ap_game_mode == GAMEMODE_PRACTICE && ap_debug_mode)
     {
+        // In practice+debug mode, unlock the level
         S_StartSound(NULL, sfx_dorcls);
         ap_get_level_state(idx)->unlocked = true;
     }

@@ -23,6 +23,8 @@ static int text_input_size;
 static navigation_t held_nav; // Time each key is held
 static char axis_regions[16][2];
 
+static void (*dropfile_callback)(const char *) = NULL;
+
 static int ControllerTypeToStyle(SDL_JoystickID which)
 {
     switch (SDL_GameControllerTypeForIndex(which))
@@ -152,6 +154,7 @@ void LI_Init(void)
             SDL_GameControllerOpen(i);
         // Right now I don't support regular joysticks. Should I?
     }
+    SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
 }
 
 int LI_HasTextInput(const char *buffer)
@@ -165,6 +168,11 @@ void LI_SetTextInput(char *buffer, int size)
     text_input_size = size;
 }
 
+void LI_SetFileDrop(void (*callback)(const char*))
+{
+    dropfile_callback = callback;
+}
+
 void LI_HandleEvents(void)
 {
     mouse.primary = mouse.secondary = false;
@@ -176,6 +184,11 @@ void LI_HandleEvents(void)
         switch (ev.type)
         {
         default:
+            break;
+        case SDL_DROPFILE:
+            if (dropfile_callback)
+                dropfile_callback(ev.drop.file);
+            SDL_free(ev.drop.file);
             break;
         case SDL_CONTROLLERBUTTONDOWN:
         case SDL_CONTROLLERBUTTONUP:
