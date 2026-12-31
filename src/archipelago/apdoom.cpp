@@ -291,7 +291,7 @@ int load_state(); // returns nonzero if successful
 void save_state();
 void APSend(std::string msg);
 
-static void ap_fake_item_msg(int item_id, const char *sender = NULL);
+static void ap_fake_item_msg(int64_t item_id, const char *sender = NULL);
 static void ap_energylink_pool_update(void);
 static int64_t ap_energylink_simget(void);
 static void ap_energylink_simset(int64_t value);
@@ -2391,7 +2391,7 @@ void ap_remote_set(const char *key, int per_slot, int value)
 	AP_SetServerData(&rq);
 }
 
-static void ap_fake_item_msg(int item_id, const char *sender)
+static void ap_fake_item_msg(int64_t item_id, const char *sender)
 {
 	const auto& item_type_table = get_item_type_table();
 	auto it = item_type_table.find(item_id);
